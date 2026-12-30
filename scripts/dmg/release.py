@@ -102,6 +102,16 @@ def remote_commit():
     return git("ls-remote", "--exit-code", "origin", "refs/heads/main").split()[0]
 
 
+def pin_team(repo, team):
+    variables = json.loads(output("gh", "variable", "list", "-R", repo, "--json", "name"))
+    if not any(v["name"] == "APPDUET_TEAM_ID" for v in variables):
+        # This is the public 10-character team identifier, never a credential.
+        run("gh", "variable", "set", "APPDUET_TEAM_ID", "--body", team, "-R", repo)
+    trusted = output("gh", "variable", "get", "APPDUET_TEAM_ID", "-R", repo,
+                     "--json", "value", "--jq", ".value").decode().strip()
+    require(trusted == team, "The repository trusts another Developer ID team")
+
+
 def publish(commit, data, files, notes):
     repo = output("gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").decode().strip()
     origin = git("remote", "get-url", "origin").removesuffix(".git")
@@ -110,13 +120,7 @@ def publish(commit, data, files, notes):
     require(git("remote", "get-url", "--push", "origin") == git("remote", "get-url", "origin"),
             "Refusing a different push URL")
     require(remote_commit() == commit, "Publish only the current origin/main commit")
-    variables = json.loads(output("gh", "variable", "list", "-R", repo, "--json", "name", "--limit", "500"))
-    if not any(v["name"] == "APPDUET_TEAM_ID" for v in variables):
-        # This is the public 10-character team identifier, never a credential.
-        run("gh", "variable", "set", "APPDUET_TEAM_ID", "--body", data["team"], "-R", repo)
-    else:
-        trusted = output("gh", "variable", "get", "APPDUET_TEAM_ID", "-R", repo).decode().strip()
-        require(trusted == data["team"], "The repository trusts another Developer ID team")
+    pin_team(repo, data["team"])
     tag_ref = "refs/tags/" + TAG
     if not git("tag", "--list", TAG):
         run("git", "tag", "-a", TAG, commit, "-m", "AppDuet " + VERSION)

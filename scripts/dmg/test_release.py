@@ -68,6 +68,22 @@ class ReleaseTests(unittest.TestCase):
                 release.notarize(json.loads(state.read_text()))
             self.assertEqual([c.args[0] for c in apple.call_args_list], ["submit", "info", "info"])
 
+    def test_first_release_pins_and_confirms_signing_team(self):
+        with patch.object(release, "output", side_effect=[b"[]", b"EXAMPLE123\n"]) as cmd, \
+                patch.object(release, "run") as write:
+            release.pin_team("owner/repo", "EXAMPLE123")
+            self.assertEqual(cmd.call_args_list[0].args,
+                             ("gh", "variable", "list", "-R", "owner/repo", "--json", "name"))
+            write.assert_called_once_with("gh", "variable", "set", "APPDUET_TEAM_ID",
+                                          "--body", "EXAMPLE123", "-R", "owner/repo")
+            self.assertEqual(cmd.call_args_list[-1].args[:3], ("gh", "variable", "get"))
+
+    def test_mismatched_team_blocks_release_without_overwriting(self):
+        with patch.object(release, "output", side_effect=[b'[{"name":"APPDUET_TEAM_ID"}]', b"OTHER12345"]), \
+                patch.object(release, "run") as write, self.assertRaises(SystemExit):
+            release.pin_team("owner/repo", "EXAMPLE123")
+        write.assert_not_called()
+
     def test_existing_notes(self):
         notes = release.release_notes()
         self.assertIn(verify.STEM + "-universal.dmg", notes)
