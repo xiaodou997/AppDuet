@@ -1,5 +1,13 @@
 # Changelog · 更新记录
 
+## 0.4.1
+
+- Added a Universal 2 drag-and-drop installer for Apple silicon and Intel Macs running macOS 13 or later.
+- Added verification of the mounted app, packaged languages, license, image checksum and signing identity. Public releases require a stapled Apple notarization ticket.
+- Added a resumable release command. The signing identity and Apple credentials stay on the maintainer’s Mac.
+
+新增适用于 Apple 芯片和 Intel 的通用 DMG，支持双语拖拽安装。发布前校验安装包、两种架构、应用签名及 Apple 公证票据。签名私钥和公证凭据保留在维护者的 Mac。
+
 ## 0.4.0
 
 - Added a compiled-in app capability catalog and the `adapters` CLI command. Inspection now reports the operations available for a selected app.

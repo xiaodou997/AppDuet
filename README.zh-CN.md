@@ -4,9 +4,21 @@
 
 **在同一台 Mac 上同时使用工作号和个人号。** AppDuet 是原生 SwiftUI 菜单栏工具，可以启动独立的微信副本、为 Chrome 创建单独的浏览环境，也能提示哪些应用可以直接使用原生多账号功能。登录和收信由客户端处理。
 
-**0.4.0** · macOS 13 及以上 · 简体中文与英文 · 无第三方包依赖
+**0.4.1** · macOS 13 及以上 · 简体中文与英文 · 无第三方包依赖
 
 ![原版微信与独立副本](docs/dashboard.png)
+
+## 安装 DMG
+
+前往 [GitHub Releases](https://github.com/xiaodou997/AppDuet/releases) 下载最新的 **AppDuet-…-universal.dmg**。公开发布的 DMG 需通过 Developer ID 签名和 Apple 公证。若尚无安装包，可按下方步骤从源码构建。通用版适用于 macOS 13 及以上的 Apple 芯片和 Intel Mac。
+
+1. 先退出旧版 AppDuet 管理器，无需退出微信或浏览器。
+2. 打开 DMG，将左侧的 AppDuet 拖入右侧「应用程序」，然后推出镜像。
+3. 从「应用程序」打开 AppDuet。安装 DMG 无需 Xcode 或 Python。
+
+![双语拖拽安装窗口](docs/installer.png)
+
+如需校验文件，可将同一版本的 DMG、源码 ZIP 和 `SHA256SUMS` 下载到同一目录，在该目录运行 `shasum -a 256 -c SHA256SUMS`。若系统提示应用损坏或来源不可信，请暂停安装并核对下载来源和签名，保留系统安全设置。
 
 ## 现在支持什么
 
@@ -34,7 +46,7 @@ open ./AppDuet.app
 
 脚本会在当前项目目录生成本地签名的应用。右上角地球图标可以即时切换语言。关闭窗口后仍可使用菜单栏，退出管理器不会退出其他应用。「登录时打开 AppDuet」默认关闭。
 
-**从 0.3 升级时**只需退出管理器、重新构建并打开。既有微信分身沿用原有路径和标识，无需重建或迁移账号。
+**从 0.3 或 0.4.0 升级时**只需退出管理器、重新构建并打开。既有微信分身沿用原有路径和标识，无需重建或迁移账号。
 
 ## 创建 Chrome 独立配置
 
@@ -75,7 +87,7 @@ app="./AppDuet.app/Contents/MacOS/DualMac"
 "$app" --cli --slot 2 status
 ```
 
-命令行保留了旧版可执行文件名。应用检查只读，微信维护命令可能直接执行文件操作。参阅[命令表](docs/cli.md)、[适配开发说明](docs/adapters.md)、[更新记录](CHANGELOG.md)和[贡献指南](CONTRIBUTING.md)。
+命令行保留了旧版可执行文件名。应用检查只读，微信维护命令可能直接执行文件操作。参阅[命令表](docs/cli.md)、[适配开发说明](docs/adapters.md)、[更新记录](CHANGELOG.md)和[贡献指南](CONTRIBUTING.md)。制作安装包与发布请参阅[发布指南](docs/releasing.md)。
 
 ## 许可证与归属
 

@@ -4,9 +4,21 @@
 
 **Keep work and personal accounts open on one Mac.** AppDuet is a native SwiftUI menu bar app. It can launch a separate WeChat copy, open Chrome with its own browsing data, or point you to built-in account controls. You sign in directly in each client.
 
-**0.4.0** · macOS 13+ · English and Simplified Chinese · No third-party package dependencies
+**0.4.1** · macOS 13+ · English and Simplified Chinese · No third-party package dependencies
 
 ![AppDuet showing the original WeChat app and a separate copy](docs/dashboard-en.png)
+
+## Install on a Mac
+
+Look for the latest **AppDuet-…-universal.dmg** on [GitHub Releases](https://github.com/xiaodou997/AppDuet/releases). Each public DMG is signed and notarized. If there is no published installer yet, use the source build below. The universal installer runs on Apple silicon and Intel Macs with macOS 13 or later.
+
+1. Quit the previous AppDuet manager. Leave your clients running.
+2. Open the DMG, drag **AppDuet** into **Applications**, then eject the image.
+3. Open AppDuet from Applications. Xcode and Python are only needed by developers.
+
+![AppDuet installer](docs/installer.png)
+
+To verify downloads, place the DMG, source ZIP and `SHA256SUMS` from the same release together, then run `shasum -a 256 -c SHA256SUMS` in that folder. If macOS reports a damaged or untrusted app, stop and check the release and signatures. Do not disable Gatekeeper.
 
 ## What works today
 
@@ -34,7 +46,7 @@ open ./AppDuet.app
 
 The script produces a locally signed app in the project folder. It does not install a system service. The globe menu switches languages. Closing the window keeps the menu bar available. Quitting AppDuet leaves your clients running. Opening AppDuet at login is optional and off by default.
 
-**Upgrading from 0.3** — quit only the manager, rebuild and reopen it. Existing WeChat copies keep their paths and identities. No account migration or copy rebuild is required for this update.
+**Upgrading from 0.3 or 0.4.0** — quit only the manager, rebuild and reopen it. Existing WeChat copies keep their paths and identities. No account migration or copy rebuild is required for this update.
 
 ## Open a separate browser profile
 
@@ -75,7 +87,7 @@ app="./AppDuet.app/Contents/MacOS/DualMac"
 "$app" --cli --slot 2 status
 ```
 
-The CLI retains the legacy executable name. Inspection is read-only. WeChat action commands can change files without another prompt. See the [bilingual command reference](docs/cli.md), [adapter guide](docs/adapters.md), [changelog](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md).
+The CLI retains the legacy executable name. Inspection is read-only. WeChat action commands can change files without another prompt. See the [bilingual command reference](docs/cli.md), [adapter guide](docs/adapters.md), [changelog](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md). For packaging and publishing, see the [release guide](docs/releasing.md).
 
 ## License
 

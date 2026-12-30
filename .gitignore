@@ -18,3 +18,6 @@ xcuserdata/
 *.provisionprofile
 .env.*
 !.env.example
+
+/dist/
+__pycache__/

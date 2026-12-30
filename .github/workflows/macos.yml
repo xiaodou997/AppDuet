@@ -1,26 +1,22 @@
 name: macOS
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
       - name: Test without installed clients
         run: swift test
-      - name: Build and check the local signature
-        run: ./scripts/build.sh
-      - name: Check packaged languages and read-only inspection
-        run: |
-          app=./AppDuet.app
-          cmp LICENSE "$app/Contents/Resources/LICENSE"
-          "$app/Contents/MacOS/DualMac" --cli adapters | grep '"createProfile"'
-          for lang in en zh-Hans; do
-            plutil -lint "$app/Contents/Resources/$lang.lproj/Localizable.strings"
-          done
-          "$app/Contents/MacOS/DualMac" --cli inspect "$app" | grep '"unknown"'
+      - name: Test release gates
+        run: python3 -m unittest discover -s scripts/dmg -p 'test_*.py'
+      - name: Build a Universal 2 DMG and test a copy installed from it
+        run: ./scripts/package.sh
