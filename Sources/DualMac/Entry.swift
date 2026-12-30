@@ -16,21 +16,36 @@ struct Entry {
         }
     }
 
-    static func cli(_ args: [String]) throws {
-        let manager = Manager()
+    static func cli(_ arguments: [String]) throws {
+        var args = arguments
+        var slot = Slot.second
+        if args.first == "--slot" {
+            guard args.count >= 3, let n = Int(args[1]), let selected = Slot(n), String(n) == args[1] else {
+                throw DualError("分身编号必须是从 2 开始的整数。")
+            }
+            slot = selected
+            args.removeFirst(2)
+        }
+        let manager = Manager(slot: slot)
         func output<T: Encodable>(_ result: T) throws {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
             print(String(decoding: try encoder.encode(result), as: UTF8.self))
         }
         switch args {
+        case ["manager-icon"]:
+            let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
+                ".build/icons")
+            _ = try Badge.make(in: url)
+        case ["list"]:
+            try output(try Slot.available().map { Manager(slot: $0).status() })
         case ["status"]: try output(manager.status())
         case ["verify"]:
             try manager.verify()
             print("签名与沙盒检查通过")
-        case ["probe"]: try output(manager.prepare(.probe, icon: icon))
-        case ["create"]: try output(manager.prepare(.create, icon: icon))
-        case ["rebuild"]: try output(manager.prepare(.rebuild, icon: icon))
+        case ["probe"]: try output(manager.prepare(.probe))
+        case ["create"]: try output(manager.prepare(.create))
+        case ["rebuild"]: try output(manager.prepare(.rebuild))
         case ["rollback"]: try manager.rollback()
         case ["original"]: try manager.launch(second: false)
         case ["open"], ["open", "--background"]:
@@ -45,11 +60,9 @@ struct Entry {
         case ["trash-backup"]: try manager.trash(backup: true)
         case ["help"], []:
             print(
-                "DualMac --cli status | verify | probe | create | original | open [--background] | stop | rebuild | rollback | trash-backup | trash"
+                "DualMac --cli [--slot N] list | status | verify | probe | create | original | open [--background] | stop | rebuild | rollback | trash-backup | trash"
             )
         default: throw DualError("未知参数，请使用 --cli help。")
         }
     }
-
-    static var icon: URL? { Bundle.main.url(forResource: "Second", withExtension: "icns") }
 }

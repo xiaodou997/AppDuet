@@ -1,273 +1,286 @@
 import AppKit
 import Combine
 import DualCore
+import ServiceManagement
 import SwiftUI
 
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
 struct DashboardApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @StateObject private var library = Library()
     var body: some Scene {
         Window("双开", id: "dual") {
-            Dashboard().onAppear { NSApp.activate(ignoringOtherApps: true) }
+            Dashboard(library: library).onAppear { NSApp.activate(ignoringOtherApps: true) }
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .commands { CommandGroup(replacing: .newItem) {} }
+        MenuBarExtra("双开", systemImage: "square.on.square") {
+            QuickAccess(library: library)
+        }
     }
 }
 
-private enum Action: String, Identifiable {
-    case create = "创建微信 2"
-    case stop = "退出微信 2"
-    case rebuild = "从原版重建"
-    case rollback = "换回上一版"
-    case remove = "移除微信 2"
-    case discard = "移除上一版备份"
-    var id: String { rawValue }
+private struct QuickAccess: View {
+    @ObservedObject var library: Library
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        Button {
+            library.launch()
+        } label: {
+            Label("微信 · 原版", systemImage: library.live.contains(1) ? "circle.fill" : "circle")
+        }.disabled(library.source.source == nil || library.busy)
+        ForEach(library.profiles) { item in
+            Button {
+                library.launch(item.slot)
+            } label: {
+                Label(item.name, systemImage: library.live.contains(item.id) ? "circle.fill" : "circle")
+            }.disabled(item.state.copy == nil || library.busy)
+        }
+        Divider()
+        if !library.message.isEmpty && (library.busy || library.failed) {
+            Text(String(library.message.prefix(42)))
+        }
+        Button("管理分身…") {
+            library.reload()
+            openWindow(id: "dual")
+            NSApp.activate(ignoringOtherApps: true)
+        }.keyboardShortcut(",", modifiers: .command)
+        Button("退出双开") { NSApp.terminate(nil) }.keyboardShortcut("q").disabled(library.busy)
+    }
+}
+
+private enum Operation: String {
+    case stop = "退出"
+    case rebuild = "重建"
+    case rollback = "回退"
+    case remove = "移除"
+    case discard = "移除备份"
+    var destructive: Bool { self == .remove || self == .discard }
     var note: String {
         switch self {
-        case .create: return "仅克隆应用包，不复制账号数据。副本保留沙盒，但改用本地签名，未保留原版的 Hardened Runtime。登录、通知和更新可能受影响。建议使用测试号。"
-        case .stop: return "这将请求微信 2 正常退出。原版继续运行。"
-        case .rebuild: return "使用当前原版重新制作微信 2，保留上一版应用包。不备份聊天数据。"
-        case .rollback: return "交换当前副本和上一版。回退应用包无法撤销聊天数据格式的变化。"
-        case .remove, .discard: return "仅把对应应用包移入废纸篓，保留账号数据与原版微信。"
+        case .stop: return "只请求该副本正常退出，其他微信继续运行。"
+        case .rebuild: return "从原版重新制作该副本并保留上一版应用包。不会备份聊天数据。"
+        case .rollback: return "交换当前副本和上一版。回退应用包无法撤销客户端对数据格式的更改。"
+        case .remove, .discard: return "仅将指定应用包移入废纸篓。账号数据和原版微信都会保留。"
         }
     }
 }
 
-private let engine = Manager()
+private struct Change: Identifiable {
+    let item: Profile
+    let op: Operation
+    var id: String { "\(item.id)-\(op.rawValue)" }
+}
+
+private enum Sheet: Identifiable {
+    case add(Slot)
+    case edit(Profile)
+    case verify(Profile)
+    var id: Int {
+        switch self {
+        case .add(let s): return s.id
+        case .edit(let p), .verify(let p): return p.id
+        }
+    }
+}
 
 private struct Dashboard: View {
-    @State private var state = engine.status()
-    @State private var originalPID: Int32?
-    @State private var secondPID: Int32?
-    @State private var action: Action?
-    @State private var busy = false
-    @State private var status = ""
-    @State private var failed = false
-    @State private var showCheck = false
-    private let clock = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+    @ObservedObject var library: Library
+    @State private var sheet: Sheet?
+    @State private var change: Change?
 
-    private func refresh() {
-        (originalPID, secondPID) = engine.processes()
-    }
-
-    private func run(_ title: String, work: @escaping () throws -> String) {
-        guard !busy else { return }
-        busy = true
-        status = title
-        failed = false
-        Task {
-            let result = await Task.detached(priority: .userInitiated) {
-                Result { try work() }
-            }.value
-            state = engine.status()
-            refresh()
-            switch result {
-            case .success(let message): status = message
-            case .failure(let error):
-                status = error.localizedDescription
-                failed = true
-            }
-            busy = false
+    private func perform(_ action: Change) {
+        let item = action.item
+        let manager = Manager(slot: item.slot)
+        if action.op == .stop {
+            library.stop(item.slot)
+            return
         }
-    }
-
-    private func perform(_ action: Action) {
-        run(action.rawValue + "…") {
-            switch action {
-            case .create, .rebuild:
-                let result = try engine.prepare(action == .create ? .create : .rebuild, icon: Entry.icon)
-                return "副本已就绪，应用文件独占 " + Usage.format(result.signed.exclusive)
-            case .stop:
-                try engine.stopCopy()
-                return "已请求副本正常退出"
+        library.run("正在\(action.op.rawValue) · \(item.slot.name)…") {
+            switch action.op {
+            case .rebuild:
+                _ = try manager.prepare(.rebuild, tint: item.tint)
+                return "\(item.slot.name)已重建，上一版已保留。"
             case .rollback:
-                try engine.rollback()
-                return "已换回上一版应用包"
-            case .remove, .discard:
-                try engine.trash(backup: action == .discard)
-                return "应用包已移入废纸篓，账号数据已保留"
+                try manager.rollback()
+                return "\(item.slot.name)已换回上一版。"
+            case .discard, .remove:
+                try manager.trash(backup: action.op == .discard)
+                return "已移入废纸篓，账号数据已保留。"
+            case .stop: return ""
             }
         }
     }
 
-    private func launch(_ second: Bool) {
-        let watch = second && secondPID == nil
-        run(watch ? "正在检查副本能否持续运行，约 15 秒…" : "正在打开…") {
-            try engine.launch(second: second)
-            if watch {
-                Thread.sleep(forTimeInterval: 15)
-                guard engine.processes().1 != nil else { throw DualError("微信 2 启动后已退出，请检查版本兼容性。") }
+    private func actions(_ item: Profile) -> some View {
+        let manager = Manager(slot: item.slot)
+        let isRunning = library.live.contains(item.id)
+        let hasBackup = item.state.previous != nil
+        let valid = item.state.copy != nil
+        return Menu {
+            Button("备注与颜色…") { sheet = .edit(item) }.disabled(!valid)
+            Button("收信验证…") { sheet = .verify(item) }.disabled(!valid)
+            Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([manager.copy]) }.disabled(
+                !valid)
+            Button("检查签名与沙盒") {
+                library.run("正在检查…") {
+                    try manager.verify()
+                    return "\(item.slot.name)与原版签名、沙盒检查通过。"
+                }
+            }.disabled(!valid)
+            Divider()
+            Button("退出\(item.slot.name)") { change = Change(item: item, op: .stop) }.disabled(
+                !isRunning || !valid)
+            Button("从原版重建…") { change = Change(item: item, op: .rebuild) }.disabled(
+                !valid || isRunning || hasBackup)
+            if hasBackup {
+                Button("换回上一版…") { change = Change(item: item, op: .rollback) }.disabled(isRunning || !valid)
+                Button("移除上一版备份…", role: .destructive) { change = Change(item: item, op: .discard) }.disabled(
+                    isRunning)
             }
-            return ""
+            Divider()
+            Button("移除分身…", role: .destructive) { change = Change(item: item, op: .remove) }.disabled(
+                !valid || isRunning || hasBackup)
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.title3)
         }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel("管理" + item.slot.name)
     }
 
-    private func row(second: Bool) -> some View {
-        let build = second ? state.copy : state.source
-        let running = (second ? secondPID : originalPID) != nil
-        let url = second ? engine.copy : engine.source
-        let icon =
-            second
-            ? (NSImage(named: "Second") ?? NSWorkspace.shared.icon(forFile: url.path))
-            : NSWorkspace.shared.icon(forFile: url.path)
-        return HStack(spacing: 13) {
-            Image(nsImage: icon).resizable().frame(width: 52, height: 52)
+    private func row(_ item: Profile?) -> some View {
+        let id = item?.id ?? 1
+        let running = library.live.contains(id)
+        let build = item == nil ? library.source.source : item?.state.copy
+        return HStack(spacing: 14) {
+            if let item {
+                BadgeView(slot: item.slot, tint: item.tint, side: 44).frame(width: 52, height: 52)
+            } else {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: Manager().source.path)).resizable().frame(
+                    width: 52, height: 52)
+            }
             VStack(alignment: .leading, spacing: 5) {
-                Text(second ? "微信 2" : "微信").font(.system(size: 16, weight: .semibold))
-                Text(build.map { (second ? "本地副本" : "原版") + " · " + $0.label } ?? (second ? "尚未创建" : "未找到原版"))
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(item?.name ?? "微信").font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                    .truncationMode(.middle).help(item?.name ?? "微信原版")
+                if let build {
+                    Text(
+                        item == nil
+                            ? "原版 · " + build.label
+                            : build.version + " · 独占 " + Usage.format(item?.state.usage?.exclusive)
+                    )
+                    .font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Text("未找到可用的应用包").font(.callout).foregroundStyle(.red)
+                }
+                if let issue = item?.state.issues.first {
+                    Text(issue).font(.caption).lineLimit(1).foregroundStyle(.red).help(issue)
+                } else if item != nil && build != library.source.source {
+                    Text("版本不同，请重新验证").font(.caption).foregroundStyle(.orange)
+                }
             }
             Spacer()
-            Circle().fill(running ? Color.green : .secondary.opacity(0.5)).frame(width: 7, height: 7)
-            Text(running ? "运行中" : "未运行").font(.callout).foregroundStyle(.secondary)
-                .padding(.leading, -7).padding(.trailing, 6)
-            if second {
-                Button(build == nil ? "创建" : (running ? "显示" : "启动")) {
-                    if build == nil { action = .create } else { launch(true) }
-                }.buttonStyle(.borderedProminent).controlSize(.large)
-                    .disabled((build == nil && (state.source == nil || !state.issues.isEmpty)))
-            } else {
-                Button(running ? "显示" : "启动") { launch(false) }.controlSize(.large).disabled(build == nil)
+            HStack(spacing: 6) {
+                Circle().fill(running ? Color.green : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
+                Text(running ? "运行中" : "未运行").font(.callout).foregroundStyle(.secondary)
             }
-        }.padding(.horizontal, 18).padding(.vertical, 13)
+            Button(running ? "显示" : "启动") { library.launch(item?.slot) }
+                .controlSize(.large).disabled(build == nil)
+            if let item { actions(item).frame(width: 22) } else { Color.clear.frame(width: 22, height: 22) }
+        }.padding(.horizontal, 18).frame(height: 84)
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            row(nil)
+            ForEach(library.profiles) { profile in
+                Divider().padding(.leading, 84)
+                row(profile)
+            }
+        }
+    }
+
+    private var settings: some View {
+        Menu {
+            Button("刷新列表") { library.reload() }
+            Toggle(
+                "登录时打开双开",
+                isOn: Binding(
+                    get: { library.login == .enabled || library.login == .requiresApproval },
+                    set: library.setLogin))
+            if library.login == .requiresApproval {
+                Button("前往系统设置批准…") { SMAppService.openSystemSettingsLoginItems() }
+            }
+            if !library.hiddenSlots.isEmpty {
+                Menu("重新使用旧编号") {
+                    ForEach(library.hiddenSlots) { slot in Button(slot.name) { sheet = .add(slot) } }
+                }
+            }
+            Divider()
+            Button("退出双开") { NSApp.terminate(nil) }
+        } label: {
+            Image(systemName: "gearshape").font(.title3)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("设置")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 17) {
-            HStack {
-                Text("微信双开").font(.system(size: 25, weight: .bold))
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                Text("微信分身").font(.system(size: 24, weight: .bold))
                 Spacer()
                 Button {
-                    showCheck = true
+                    if let slot = library.next { sheet = .add(slot) }
                 } label: {
-                    Label("收信验证", systemImage: "checklist")
-                }
-                .disabled(state.copy == nil || busy)
-                Menu {
-                    Button("检查签名与沙盒") {
-                        run("正在检查…") {
-                            try engine.verify()
-                            return "现有应用的签名与沙盒检查通过"
-                        }
-                    }
-                    Button("在访达中显示副本") { NSWorkspace.shared.activateFileViewerSelecting([engine.copy]) }
-                        .disabled(state.copy == nil)
-                    Divider()
-                    Button(Action.stop.rawValue) { action = .stop }.disabled(secondPID == nil)
-                    Button(Action.rebuild.rawValue) { action = .rebuild }
-                        .disabled(state.copy == nil || secondPID != nil || state.previous != nil)
-                    Button(Action.rollback.rawValue) { action = .rollback }
-                        .disabled(state.previous == nil || secondPID != nil || state.copy == nil)
-                    Button(Action.discard.rawValue, role: .destructive) { action = .discard }.disabled(
-                        state.previous == nil || secondPID != nil)
-                    Divider()
-                    Button(Action.remove.rawValue, role: .destructive) { action = .remove }
-                        .disabled(state.copy == nil || secondPID != nil || state.previous != nil)
-                } label: {
-                    Image(systemName: "ellipsis.circle").font(.title3)
-                }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .accessibilityLabel("管理副本")
-                .disabled(busy)
+                    Label("添加分身", systemImage: "plus")
+                }.buttonStyle(.borderedProminent).controlSize(.large).disabled(
+                    library.next == nil || library.source.source == nil)
+                settings
             }
             VStack(spacing: 0) {
-                row(second: false)
-                Divider().padding(.leading, 82)
-                row(second: true)
-                if let usage = state.usage {
-                    Divider()
-                    HStack {
-                        Label("APFS", systemImage: "internaldrive")
-                        Spacer()
-                        Text("应用大小 " + Usage.format(usage.logical))
-                        Divider().frame(height: 12).padding(.horizontal, 4)
-                        Text("独占 " + Usage.format(usage.exclusive)).fontWeight(.medium)
-                    }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 20).frame(height: 42)
-                        .help("仅统计应用文件的独占数据，不含账号、缓存或文件系统元数据。")
-                }
+                if library.profiles.count > 4 { ScrollView { rows }.frame(height: 420) } else { rows }
+                Divider()
+                HStack {
+                    Label("APFS", systemImage: "internaldrive")
+                    Spacer()
+                    Text("\(library.profiles.count + 1) 个应用").monospacedDigit()
+                    Divider().frame(height: 12).padding(.horizontal, 4)
+                    Text("\(library.live.count) 个运行中").monospacedDigit()
+                }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 20).frame(height: 42)
+                    .help("独占仅统计应用包内的文件，不含聊天数据或缓存。")
             }
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.09)))
-            .disabled(busy)
-            if let issue = state.issues.first {
-                Text(issue).foregroundStyle(.red).textSelection(.enabled)
-            } else if state.copy != nil && state.copy != state.source {
-                Label("原版和副本版本不同，请重新验证兼容性。", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
-            }
             HStack(spacing: 8) {
-                if busy {
+                if library.busy {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: failed ? "exclamationmark.triangle" : "info.circle")
+                    Image(systemName: library.failed ? "exclamationmark.triangle" : "info.circle")
                 }
-                Text(
-                    status.isEmpty
-                        ? (state.copy == nil ? "原版无法同时收信时，再创建独立副本。" : "运行状态仅表示进程存在。请在微信内确认登录和收信。") : status
-                )
-                .font(.callout).lineLimit(4).textSelection(.enabled)
+                Text(library.message.isEmpty ? "关闭窗口后可从菜单栏切换微信。登录和收信状态请在微信内确认。" : library.message)
+                    .font(.callout).lineLimit(4).textSelection(.enabled)
                 Spacer()
-            }.foregroundStyle(failed ? Color.red : Color.secondary)
-        }
-        .padding(.horizontal, 24).padding(.bottom, 22).padding(.top, 26)
-        .frame(width: 522)
-        .onAppear { refresh() }
-        .onReceive(clock) { _ in refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
-            _ in
-            if !busy {
-                state = engine.status()
-                refresh()
+            }.foregroundStyle(library.failed ? Color.red : .secondary)
+        }.disabled(library.busy)
+            .padding(.horizontal, 24).padding(.bottom, 22).padding(.top, 22).frame(width: 540)
+            .sheet(item: $sheet) { item in
+                switch item {
+                case .add(let slot): Editor(library: library, slot: slot, existing: nil)
+                case .edit(let profile): Editor(library: library, slot: profile.slot, existing: profile)
+                case .verify(let profile): VerificationSheet(profile: profile)
+                }
             }
-        }
-        .alert(item: $action) { choice in
-            Alert(
-                title: Text(choice.rawValue), message: Text(choice.note),
-                primaryButton: (choice == .remove || choice == .discard)
-                    ? .destructive(Text("移入废纸篓")) { perform(choice) }
-                    : .default(Text("继续")) { perform(choice) },
-                secondaryButton: .cancel(Text("取消")))
-        }
-        .sheet(isPresented: $showCheck) { VerificationSheet(state: state) }
-    }
-}
-
-private struct VerificationSheet: View {
-    @Environment(\.dismiss) var dismiss
-    @AppStorage private var mask: Int
-    private let checks = [
-        "两个号保持登录，互相不会被顶下线", "在后台交替收信，无需来回切换账号",
-        "点击通知后，打开对应的账号和对话", "单独退出副本，原版仍能收到消息", "重开或休眠唤醒后，两个号都能收信",
-    ]
-    init(state: Snapshot) {
-        let key = [
-            "checks", state.source?.number ?? "-", state.copy?.number ?? "-",
-            ProcessInfo.processInfo.operatingSystemVersionString,
-        ].joined(separator: ".")
-        _mask = AppStorage(wrappedValue: 0, key)
-    }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("双账号收信验证").font(.title2.bold())
-            Text("微信 2 是本地重签的测试副本。请用另一个测试号扫码，让联系人分别给两个号发消息，先观察后台提醒，再点击通知。").foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            ForEach(checks.indices, id: \.self) { i in
-                Toggle(
-                    checks[i],
-                    isOn: Binding(
-                        get: { mask & (1 << i) != 0 },
-                        set: { checked in
-                            if checked { mask |= 1 << i } else { mask &= ~(1 << i) }
-                        })
-                ).toggleStyle(.checkbox)
+            .alert(item: $change) { action in
+                Alert(
+                    title: Text(action.op.rawValue + " · " + action.item.name), message: Text(action.op.note),
+                    primaryButton:
+                        action.op.destructive
+                        ? .destructive(Text("移入废纸篓")) { perform(action) }
+                        : .default(Text("继续")) { perform(action) },
+                    secondaryButton: .cancel(Text("取消")))
             }
-            Divider()
-            HStack {
-                Text("手动记录 · \(mask.nonzeroBitCount)/\(checks.count)").foregroundStyle(.secondary)
-                Spacer()
-                Button("重置") { mask = 0 }.disabled(mask == 0)
-                Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
-            }
-        }.frame(width: 380).padding(26)
     }
 }

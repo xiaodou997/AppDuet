@@ -9,11 +9,9 @@ fi
 swift build -c release
 bin="$(swift build -c release --show-bin-path)"
 mkdir -p .build/icons
-swift scripts/Icons.swift .build/icons
+"$bin/DualMac" --cli manager-icon
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-for icon in DualMac Second; do
-    iconutil -c icns ".build/icons/$icon.iconset" -o "$app/Contents/Resources/$icon.icns"
-done
+install -m 644 .build/icons/DualMac.icns "$app/Contents/Resources/DualMac.icns"
 install -m 755 "$bin/DualMac" "$app/Contents/MacOS/DualMac"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -26,8 +24,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>DualMac</string>
 <key>CFBundleIconFile</key><string>DualMac.icns</string>
-<key>CFBundleVersion</key><string>1</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
 <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string></array>
 <key>LSMinimumSystemVersion</key><string>13.0</string>

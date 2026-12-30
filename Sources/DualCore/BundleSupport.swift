@@ -52,32 +52,33 @@ public struct Build: Codable, Equatable {
     }
 }
 
-enum WeChatBundle {
-    static let originalID = "com.tencent.xinWeChat"
-    static let copyID = "com.tencent.xinWeChat.dualmac2"
-    static let marker = "DualMacManagedSlot"
-    static let name = "微信 2"
-    static let codesign = "/usr/bin/codesign"
-    static let requirement =
+struct WeChatBundle {
+    let slot: Slot
+    var copyID: String { slot.copyID }
+    var name: String { slot.name }
+    let originalID = "com.tencent.xinWeChat"
+    let marker = "DualMacManagedSlot"
+    let codesign = "/usr/bin/codesign"
+    let requirement =
         #"anchor apple generic and identifier "com.tencent.xinWeChat" and entitlement["com.apple.developer.team-identifier"] = "5A4RE8SF68""#
 
-    static func info(_ url: URL) throws -> Plist {
+    func info(_ url: URL) throws -> Plist {
         try plist(Data(contentsOf: url.appendingPathComponent("Contents/Info.plist")))
     }
 
-    static func check(_ url: URL, copy: Bool) throws -> Build {
+    func check(_ url: URL, copy: Bool) throws -> Build {
         try Storage.realDirectory(url)
         let p = try info(url)
         guard p["CFBundleIdentifier"] as? String == (copy ? copyID : originalID),
             p["CFBundleExecutable"] as? String == "WeChat",
-            !copy || p[marker] as? String == "wechat-second-v1"
+            !copy || p[marker] as? String == slot.markerValue
         else {
             throw DualError("应用身份不匹配，未对该路径执行操作。")
         }
         return try Build(p)
     }
 
-    static func verified(_ url: URL, copy: Bool) throws -> Build {
+    func verified(_ url: URL, copy: Bool) throws -> Build {
         let build = try check(url, copy: copy)
         var arguments = ["--verify", "--deep", "--strict", "--all-architectures"]
         arguments += ["-R=" + (copy ? "identifier \"\(copyID)\"" : requirement)]
@@ -95,13 +96,13 @@ enum WeChatBundle {
         return build
     }
 
-    static func readEntitlements(_ url: URL) throws -> Plist {
+    func readEntitlements(_ url: URL) throws -> Plist {
         try plist(command(codesign, ["--display", "--entitlements", "-", "--xml", url.path]))
     }
 
     // Only ordinary sandbox capabilities already present in the source. The local
     // signature must not claim Tencent's team, app groups, or keychain groups.
-    static func filtered(_ source: Plist) -> Plist {
+    func filtered(_ source: Plist) -> Plist {
         let keys = [
             "app-sandbox", "cs.allow-jit", "device.audio-input", "device.camera",
             "files.bookmarks.app-scope", "files.downloads.read-write",
@@ -118,19 +119,19 @@ enum WeChatBundle {
         return result
     }
 
-    static func rewrite(_ source: Plist) -> Plist {
+    func rewrite(_ source: Plist) -> Plist {
         var p = source
         p["CFBundleIdentifier"] = copyID
         p["CFBundleName"] = name
         p["CFBundleDisplayName"] = name
-        p[marker] = "wechat-second-v1"
+        p[marker] = slot.markerValue
         for key in ["CFBundleURLTypes", "CFBundleDocumentTypes", "NSUserActivityTypes", "TeamIdentifier"] {
             p.removeValue(forKey: key)
         }
         return p
     }
 
-    static func prepare(_ staged: URL, in work: URL, icon: URL?) throws {
+    func prepare(_ staged: URL, in work: URL, tint: Tint) throws {
         let fm = FileManager.default
         let contents = staged.appendingPathComponent("Contents")
         let resources = contents.appendingPathComponent("Resources")
@@ -144,12 +145,12 @@ enum WeChatBundle {
         // Never let the copy register a second set of the original share/file providers.
         let plugins = contents.appendingPathComponent("PlugIns")
         if Storage.exists(plugins) { try fm.removeItem(at: plugins) }
-        if let icon {
-            try Data(contentsOf: icon).write(
-                to: resources.appendingPathComponent("DualMacSecond.icns"), options: .atomic)
-            p["CFBundleIconFile"] = "DualMacSecond.icns"
-            p.removeValue(forKey: "CFBundleIconName")
-        }
+        p["DualMacTint"] = tint.rawValue
+        let icon = try Badge.make(in: work, slot: slot, tint: tint)
+        try Data(contentsOf: icon).write(
+            to: resources.appendingPathComponent("DualMacBadge.icns"), options: .atomic)
+        p["CFBundleIconFile"] = "DualMacBadge.icns"
+        p.removeValue(forKey: "CFBundleIconName")
         try save(p, to: contents.appendingPathComponent("Info.plist"))
         for locale in try fm.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
         where locale.pathExtension == "lproj" {

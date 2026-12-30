@@ -5,6 +5,7 @@ import XCTest
 
 final class DualCoreTests: XCTestCase {
     private var base: URL!
+    private let bundle = WeChatBundle(slot: .second)
     override func setUpWithError() throws {
         base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("dual-test-" + UUID().uuidString)
@@ -16,7 +17,7 @@ final class DualCoreTests: XCTestCase {
 
     private var sourceInfo: Plist {
         [
-            "CFBundleIdentifier": WeChatBundle.originalID, "CFBundleExecutable": "WeChat",
+            "CFBundleIdentifier": bundle.originalID, "CFBundleExecutable": "WeChat",
             "CFBundleShortVersionString": "4.2.1", "CFBundleVersion": "270627",
             "CFBundleURLTypes": ["weixin"], "CFBundleDocumentTypes": ["file"], "TeamIdentifier": "original",
         ]
@@ -24,8 +25,8 @@ final class DualCoreTests: XCTestCase {
 
     func testMetadataStableAndNoURLHijack() throws {
         let original = sourceInfo
-        let first = WeChatBundle.rewrite(original)
-        let second = WeChatBundle.rewrite(original)
+        let first = bundle.rewrite(original)
+        let second = bundle.rewrite(original)
         XCTAssertEqual(first["CFBundleIdentifier"] as? String, second["CFBundleIdentifier"] as? String)
         XCTAssertNotEqual(first["CFBundleIdentifier"] as? String, original["CFBundleIdentifier"] as? String)
         XCTAssertNotNil(original["CFBundleURLTypes"])
@@ -42,12 +43,12 @@ final class DualCoreTests: XCTestCase {
             "com.apple.security.application-groups": ["vendor.group"],
             "com.apple.developer.team-identifier": "vendor",
         ]
-        let result = WeChatBundle.filtered(p)
+        let result = bundle.filtered(p)
         XCTAssertEqual(result.count, 3)
         XCTAssertEqual(result["com.apple.security.app-sandbox"] as? Bool, true)
         XCTAssertEqual(result["com.apple.security.network.client"] as? Bool, true)
-        XCTAssertEqual(result["com.apple.security.application-groups"] as? [String], [WeChatBundle.copyID])
-        XCTAssertNil(WeChatBundle.filtered([:])["com.apple.security.app-sandbox"])
+        XCTAssertEqual(result["com.apple.security.application-groups"] as? [String], [bundle.copyID])
+        XCTAssertNil(bundle.filtered([:])["com.apple.security.app-sandbox"])
     }
 
     func testAppIdentityAndManagedMarkerRequired() throws {
@@ -55,14 +56,14 @@ final class DualCoreTests: XCTestCase {
         try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: false)
         let file = contents.appendingPathComponent("Info.plist")
         try save(sourceInfo, to: file)
-        XCTAssertThrowsError(try WeChatBundle.check(base, copy: true))
+        XCTAssertThrowsError(try bundle.check(base, copy: true))
         var renamed = sourceInfo
-        renamed["CFBundleIdentifier"] = WeChatBundle.copyID
+        renamed["CFBundleIdentifier"] = bundle.copyID
         try save(renamed, to: file)
-        XCTAssertThrowsError(try WeChatBundle.check(base, copy: true))
-        try save(WeChatBundle.rewrite(sourceInfo), to: file)
-        XCTAssertEqual(try WeChatBundle.check(base, copy: true).number, "270627")
-        XCTAssertThrowsError(try WeChatBundle.verified(base, copy: true))
+        XCTAssertThrowsError(try bundle.check(base, copy: true))
+        try save(bundle.rewrite(sourceInfo), to: file)
+        XCTAssertEqual(try bundle.check(base, copy: true).number, "270627")
+        XCTAssertThrowsError(try bundle.verified(base, copy: true))
     }
 
     func testRejectAliasAndDanglingLink() throws {
