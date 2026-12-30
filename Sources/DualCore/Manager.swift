@@ -54,14 +54,16 @@ public struct Manager {
         (running(copy: false)?.processIdentifier, running(copy: true)?.processIdentifier)
     }
 
-    public func status() -> Snapshot {
+    public func status(onIssue: ((Int, Error) -> Void)? = nil) -> Snapshot {
         var s = Snapshot(slot: slot.id, path: copy.path)
         (s.sourcePID, s.copyPID) = processes()
         do { s.source = try bundle.check(source, copy: false) } catch {
+            onIssue?(1, error)
             s.issues.append("原版 · " + error.localizedDescription)
         }
         if Storage.exists(directory) {
             do { try Storage.realDirectory(directory) } catch {
+                onIssue?(slot.id, error)
                 s.issues.append(error.localizedDescription)
                 return s
             }
@@ -71,7 +73,10 @@ public struct Manager {
                 s.copy = try bundle.check(copy, copy: true)
                 s.iconTint = try bundle.info(copy)["DualMacTint"] as? String ?? Tint.blue.rawValue
                 s.usage = try Usage.measure(copy)
-            } catch { s.issues.append("副本 · " + error.localizedDescription) }
+            } catch {
+                onIssue?(slot.id, error)
+                s.issues.append("副本 · " + error.localizedDescription)
+            }
         }
         if Storage.exists(previous) {
             do { s.previous = try bundle.check(previous, copy: true) } catch {
@@ -98,7 +103,7 @@ public struct Manager {
         guard
             NSRunningApplication.runningApplications(withBundleIdentifier: bundle.copyID)
                 .allSatisfy({ $0.isTerminated })
-        else { throw DualError("请先退出\(slot.name)，原版可继续运行。") }
+        else { throw DualError("请先退出\(slot.name)，原版可继续运行。", .running) }
     }
 
     public func verify() throws {
@@ -115,18 +120,18 @@ public struct Manager {
         try withLock {
             let build = try bundle.verified(source, copy: false)
             guard build.version.hasPrefix("4.2.") else {
-                throw DualError("验证版只对微信 4.2.x 开放测试，当前为 \(build.label)。")
+                throw DualError("验证版只对微信 4.2.x 开放测试，当前为 \(build.label)。", .unsupported)
             }
             if mode != .probe { try requireStopped() }
             if mode == .create && (Storage.exists(copy) || Storage.exists(previous)) {
-                throw DualError("目标已存在。创建不会覆盖现有副本。")
+                throw DualError("目标已存在。创建不会覆盖现有副本。", .conflict)
             }
             if mode == .rebuild {
                 // The existing local signature may use an earlier entitlement set.
                 // Do not launch it or copy any of its contents into the replacement.
                 _ = try bundle.check(copy, copy: true)
                 guard !Storage.exists(previous) else {
-                    throw DualError("已保留上一版。再次重建前请先将备份移到废纸篓。")
+                    throw DualError("已保留上一版。再次重建前请先将备份移到废纸篓。", .backup)
                 }
             }
             let sourceSize = try Usage.measure(source)
@@ -139,7 +144,7 @@ public struct Manager {
             defer { if !retainWork { try? fm.removeItem(at: work) } }
             try Storage.clone(source, to: staged)
             guard try bundle.verified(staged, copy: false) == build else {
-                throw DualError("克隆期间应用版本变化，请重试。")
+                throw DualError("克隆期间应用版本变化，请重试。", .updated)
             }
             let before = try Usage.measure(staged)
             let currentColor =
@@ -149,7 +154,7 @@ public struct Manager {
             guard try bundle.verified(staged, copy: true) == build,
                 try bundle.verified(source, copy: false) == build
             else {
-                throw DualError("创建期间原版微信已变化，候选副本未安装。")
+                throw DualError("创建期间原版微信已变化，候选副本未安装。", .updated)
             }
             let after = try Usage.measure(staged)
             switch mode {
@@ -190,7 +195,7 @@ public struct Manager {
             let target = backup ? previous : copy
             _ = try bundle.check(target, copy: true)
             guard backup || !Storage.exists(previous) else {
-                throw DualError("请先处理上一版备份，移除副本不会自动删除备份。")
+                throw DualError("请先处理上一版备份，移除副本不会自动删除备份。", .backup)
             }
             if directory == Self.root { Slot.remember([slot]) }
             try fm.trashItem(at: target, resultingItemURL: nil)
@@ -211,7 +216,7 @@ public struct Manager {
     public func stopCopy() throws {
         try withLock {
             _ = try bundle.check(copy, copy: true)
-            guard let app = running(copy: true) else { throw DualError("\(slot.name) 没有运行。") }
+            guard let app = running(copy: true) else { throw DualError("\(slot.name) 没有运行。", .stopped) }
             guard app.terminate() else { throw DualError("\(slot.name) 未接受退出请求，请在应用内正常退出。") }
         }
     }

@@ -4,7 +4,7 @@ typealias Plist = [String: Any]
 
 func plist(_ data: Data) throws -> Plist {
     guard let dict = try PropertyListSerialization.propertyList(from: data, format: nil) as? Plist else {
-        throw DualError("无法解析应用信息。")
+        throw DualError("无法解析应用信息。", .metadata)
     }
     return dict
 }
@@ -32,8 +32,23 @@ func command(_ path: String, _ arguments: [String]) throws -> Data {
     task.waitUntilExit()
     if task.terminationStatus != 0 {
         let detail = (try? String(contentsOf: errors, encoding: .utf8)) ?? ""
+        let fault: Fault
+        switch path {
+        case "/usr/bin/codesign":
+            if arguments.contains("--verify") {
+                fault = .verify
+            } else if arguments.contains("--display") {
+                fault = .permissions
+            } else {
+                fault = .sign
+            }
+        case "/usr/bin/iconutil": fault = .icon
+        case "/usr/bin/open": fault = .launch
+        default: fault = .system
+        }
         throw DualError(
-            "\(task.executableURL!.lastPathComponent) 失败 (\(task.terminationStatus)) · \(detail.prefix(640))")
+            "\(task.executableURL!.lastPathComponent) 失败 (\(task.terminationStatus)) · \(detail.prefix(640))",
+            fault, number: Int(task.terminationStatus))
     }
     return output
 }
@@ -46,7 +61,7 @@ public struct Build: Codable, Equatable {
     init(_ info: Plist) throws {
         guard let version = info["CFBundleShortVersionString"] as? String,
             let number = info["CFBundleVersion"] as? String, !number.isEmpty, !version.isEmpty
-        else { throw DualError("应用缺少版本标识。") }
+        else { throw DualError("应用缺少版本标识。", .metadata) }
         self.version = version
         self.number = number
     }
@@ -73,7 +88,7 @@ struct WeChatBundle {
             p["CFBundleExecutable"] as? String == "WeChat",
             !copy || p[marker] as? String == slot.markerValue
         else {
-            throw DualError("应用身份不匹配，未对该路径执行操作。")
+            throw DualError("应用身份不匹配，未对该路径执行操作。", .identity)
         }
         return try Build(p)
     }
@@ -85,13 +100,13 @@ struct WeChatBundle {
         _ = try command(codesign, arguments + [url.path])
         let entitlements = try readEntitlements(url)
         guard entitlements["com.apple.security.app-sandbox"] as? Bool == true else {
-            throw DualError("缺少应用沙盒，已停止。")
+            throw DualError("缺少应用沙盒，已停止。", .sandbox)
         }
         if copy {
             guard NSDictionary(dictionary: entitlements).isEqual(to: filtered(entitlements)),
                 try info(url)["CFBundleURLTypes"] == nil,
                 !Storage.exists(url.appendingPathComponent("Contents/PlugIns"))
-            else { throw DualError("副本权限或系统入口不符合预期。") }
+            else { throw DualError("副本权限或系统入口不符合预期。", .sandbox) }
         }
         return build
     }

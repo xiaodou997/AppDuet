@@ -59,6 +59,15 @@ private enum Operation: String {
     case rollback = "回退"
     case remove = "移除"
     case discard = "移除备份"
+    var diagnosticAction: DiagnosticAction {
+        switch self {
+        case .stop: return .stop
+        case .rebuild: return .rebuild
+        case .rollback: return .rollback
+        case .remove: return .remove
+        case .discard: return .discard
+        }
+    }
     var destructive: Bool { self == .remove || self == .discard }
     var note: String {
         switch self {
@@ -80,8 +89,10 @@ private enum Sheet: Identifiable {
     case add(Slot)
     case edit(Profile)
     case verify(Profile)
+    case diagnostics
     var id: Int {
         switch self {
+        case .diagnostics: return -1
         case .add(let s): return s.id
         case .edit(let p), .verify(let p): return p.id
         }
@@ -100,7 +111,10 @@ private struct Dashboard: View {
             library.stop(item.slot)
             return
         }
-        library.run("正在\(action.op.rawValue) · \(item.slot.name)…") {
+        library.run(
+            "正在\(action.op.rawValue) · \(item.slot.name)…", action: action.op.diagnosticAction,
+            slot: item.slot
+        ) {
             switch action.op {
             case .rebuild:
                 _ = try manager.prepare(.rebuild, tint: item.tint)
@@ -127,7 +141,7 @@ private struct Dashboard: View {
             Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([manager.copy]) }.disabled(
                 !valid)
             Button("检查签名与沙盒") {
-                library.run("正在检查…") {
+                library.run("正在检查…", action: .verify, slot: item.slot) {
                     try manager.verify()
                     return "\(item.slot.name)与原版签名、沙盒检查通过。"
                 }
@@ -205,6 +219,7 @@ private struct Dashboard: View {
 
     private var settings: some View {
         Menu {
+            Button("诊断日志…") { sheet = .diagnostics }
             Button("刷新列表") { library.reload() }
             Toggle(
                 "登录时打开双开",
@@ -263,6 +278,7 @@ private struct Dashboard: View {
                 Text(library.message.isEmpty ? "关闭窗口后可从菜单栏切换微信。登录和收信状态请在微信内确认。" : library.message)
                     .font(.callout).lineLimit(4).textSelection(.enabled)
                 Spacer()
+                if library.failed { Button("查看日志") { sheet = .diagnostics }.buttonStyle(.link) }
             }.foregroundStyle(library.failed ? Color.red : .secondary)
         }.disabled(library.busy)
             .padding(.horizontal, 24).padding(.bottom, 22).padding(.top, 22).frame(width: 540)
@@ -271,6 +287,7 @@ private struct Dashboard: View {
                 case .add(let slot): Editor(library: library, slot: slot, existing: nil)
                 case .edit(let profile): Editor(library: library, slot: profile.slot, existing: profile)
                 case .verify(let profile): VerificationSheet(profile: profile)
+                case .diagnostics: DiagnosticsView(library: library)
                 }
             }
             .alert(item: $change) { action in

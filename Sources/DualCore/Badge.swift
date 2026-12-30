@@ -115,7 +115,7 @@ public enum Badge {
                 NSGraphicsContext.restoreGraphicsState()
                 let filename = "icon_\(size)x\(size)" + (scale == 2 ? "@2x" : "") + ".png"
                 guard let png = image.representation(using: .png, properties: [:]) else {
-                    throw DualError("无法生成图标。")
+                    throw DualError("无法生成图标。", .icon)
                 }
                 try png.write(
                     to: folder.appendingPathComponent(filename))

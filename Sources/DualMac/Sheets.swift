@@ -68,7 +68,7 @@ struct Editor: View {
         let label = alias
         let target = slot
         if create {
-            library.run("正在创建\(target.name)…") {
+            library.run("正在创建\(target.name)…", action: .create, slot: target) {
                 let report = try Manager(slot: target).prepare(.create, tint: selected)
                 Profile.save(target, alias: label, tint: selected)
                 return "\(target.name) 已创建，文件独占 " + Usage.format(report.signed.exclusive)

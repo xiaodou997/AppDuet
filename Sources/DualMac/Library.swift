@@ -38,12 +38,38 @@ final class Library: ObservableObject {
     @Published private(set) var hiddenSlots: [Slot] = []
     @Published private(set) var next: Slot?
     @Published private(set) var login = SMAppService.mainApp.status
+    private var lastWake: Date?
+    private var wakeObserver: AnyCancellable?
+    private var exitObserver: AnyCancellable?
     private var observation: AnyCancellable?
     private var activation: AnyCancellable?
     private var watchers: [Int: Task<Void, Never>] = [:]
 
     init() {
+        // Trim expired entries at startup without recording a launch history.
+        _ = try? DiagnosticLog.local.read()
         reload()
+        let notifications = NSWorkspace.shared.notificationCenter
+        wakeObserver = notifications.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: RunLoop.main).sink { [weak self] _ in
+                self?.lastWake = Date()
+                self?.refresh()
+            }
+        exitObserver = notifications.publisher(for: NSWorkspace.didTerminateApplicationNotification)
+            .receive(on: RunLoop.main).sink { [weak self] note in
+                guard let self,
+                    let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                    let path = app.bundleURL?.standardizedFileURL.path,
+                    let profile = self.profiles.first(where: { $0.state.copy != nil && $0.state.path == path }
+                    )
+                else { return }
+                let slot = profile.slot
+                // NSWorkspace doesn't identify a crash. A normal quit can also trigger this.
+                DiagnosticLog.local.record(
+                    DiagnosticEvent(
+                        .observe, slot: slot.id, state: Manager(slot: slot).status(), wake: self.lastWake,
+                        launch: app.launchDate))
+            }
         observation = NSWorkspace.shared.notificationCenter.publisher(
             for: NSWorkspace.didLaunchApplicationNotification
         )
@@ -67,14 +93,17 @@ final class Library: ObservableObject {
         login = SMAppService.mainApp.status
         do {
             let slots = try Slot.available()
-            source = Manager().status()
-            profiles = slots.map { Profile($0, $0 == .second ? source : Manager(slot: $0).status()) }
+            source = Manager().checkedStatus(.app, wake: lastWake)
+            profiles = slots.map {
+                Profile($0, $0 == .second ? source : Manager(slot: $0).checkedStatus(.app, wake: lastWake))
+            }
             Slot.remember(
                 Set(profiles.filter { $0.state.copy != nil || $0.state.previous != nil }.map(\.slot)))
             let known = Slot.remembered.union(slots)
             hiddenSlots = known.subtracting(slots).sorted()
             next = try Slot.next(after: known)
         } catch {
+            recordFailure(.scan, error: error)
             next = nil
             failed = true
             message = error.localizedDescription
@@ -82,7 +111,30 @@ final class Library: ObservableObject {
         refresh()
     }
 
-    func run(_ title: String, work: @escaping () throws -> String) {
+    func mark() throws {
+        let slots = try Slot.available()
+        let now = Date()
+        let original = Manager().status()
+        func sample(_ id: Int, _ snapshot: Snapshot, _ pid: Int32?) throws {
+            let launch = pid.flatMap { NSRunningApplication(processIdentifier: $0)?.launchDate }
+            try DiagnosticLog.local.append(
+                DiagnosticEvent(.mark, slot: id, state: snapshot, wake: lastWake, launch: launch, now: now))
+        }
+        try sample(1, original, original.sourcePID)
+        for item in slots {
+            let state = item == .second ? original : Manager(slot: item).status()
+            try sample(item.id, state, state.copyPID)
+        }
+    }
+
+    private func recordFailure(_ action: DiagnosticAction, slot: Slot? = nil, error: Error) {
+        let state = Manager(slot: slot ?? .second).status()
+        let id = slot?.id ?? (action == .launch ? 1 : nil)
+        DiagnosticLog.local.record(
+            DiagnosticEvent(action, slot: id, error: error, state: state, wake: lastWake))
+    }
+
+    func run(_ title: String, action: DiagnosticAction, slot: Slot?, work: @escaping () throws -> String) {
         guard !busy else { return }
         busy = true
         message = title
@@ -92,6 +144,8 @@ final class Library: ObservableObject {
             switch result {
             case .success(let text): message = text
             case .failure(let error):
+                if action == .launch, let slot { watchers.removeValue(forKey: slot.id)?.cancel() }
+                recordFailure(action, slot: slot, error: error)
                 message = error.localizedDescription
                 failed = true
             }
@@ -104,7 +158,7 @@ final class Library: ObservableObject {
         guard !busy else { return }
         let manager = Manager(slot: slot ?? .second)
         let watch = slot.map { !live.contains($0.id) } ?? false
-        run("正在打开…") {
+        run("正在打开…", action: .launch, slot: slot) {
             try manager.launch(second: slot != nil)
             return ""
         }
@@ -116,9 +170,11 @@ final class Library: ObservableObject {
                 guard !Task.isCancelled, let self else { return }
                 self.watchers[slot.id] = nil
                 self.refresh()
-                if !self.live.contains(slot.id), !self.failed && !self.busy {
+                if !self.live.contains(slot.id) {
+                    self.recordFailure(.launch, slot: slot, error: DualError("启动检查未找到进程", .earlyExit))
+                    guard !self.failed && !self.busy else { return }
                     self.failed = true
-                    self.message = "\(slot.name) 在启动后 15 秒内退出，请检查版本兼容性。"
+                    self.message = "\(slot.name) 启动 15 秒后未检测到进程，请确认是否已退出。"
                 }
             }
         }
@@ -126,7 +182,7 @@ final class Library: ObservableObject {
 
     func stop(_ slot: Slot) {
         watchers.removeValue(forKey: slot.id)?.cancel()
-        run("正在退出…") {
+        run("正在退出…", action: .stop, slot: slot) {
             try Manager(slot: slot).stopCopy()
             return "已请求\(slot.name)正常退出。"
         }
@@ -138,6 +194,7 @@ final class Library: ObservableObject {
             failed = false
             message = ""
         } catch {
+            recordFailure(.loginItem, error: error)
             failed = true
             message = error.localizedDescription
         }

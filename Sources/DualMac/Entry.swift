@@ -10,7 +10,25 @@ struct Entry {
             DashboardApp.main()
             return
         }
-        do { try cli(Array(args.dropFirst())) } catch {
+        let arguments = Array(args.dropFirst())
+        do { try cli(arguments) } catch {
+            let targeted = arguments.first == "--slot"
+            let slot =
+                targeted ? arguments.dropFirst().first.flatMap(Int.init).flatMap(Slot.init) : Slot.second
+            let op = arguments.dropFirst(targeted ? 2 : 0).first ?? ""
+            let actions: [String: DiagnosticAction] = [
+                "create": .create, "rebuild": .rebuild, "rollback": .rollback, "original": .launch,
+                "open": .launch,
+                "verify": .verify, "probe": .probe, "stop": .stop, "trash": .remove, "trash-backup": .discard,
+                "list": .scan,
+            ]
+            if op != "logs" && op != "manager-icon" {
+                let action = actions[op] ?? .command
+                let id = (action == .command || action == .scan) ? nil : (op == "original" ? 1 : slot?.id)
+                let state = id == nil ? nil : Manager(slot: slot ?? .second).status()
+                DiagnosticLog.local.record(
+                    DiagnosticEvent(action, channel: .cli, slot: id, error: error, state: state))
+            }
             FileHandle.standardError.write(Data(("失败 · " + error.localizedDescription + "\n").utf8))
             exit(1)
         }
@@ -21,7 +39,7 @@ struct Entry {
         var slot = Slot.second
         if args.first == "--slot" {
             guard args.count >= 3, let n = Int(args[1]), let selected = Slot(n), String(n) == args[1] else {
-                throw DualError("分身编号必须是从 2 开始的整数。")
+                throw DualError("分身编号必须是从 2 开始的整数。", .arguments)
             }
             slot = selected
             args.removeFirst(2)
@@ -37,9 +55,13 @@ struct Entry {
             let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
                 ".build/icons")
             _ = try Badge.make(in: url)
+        case ["logs"]:
+            let events = try DiagnosticLog.local.read()
+            if events.isEmpty { print("暂无诊断记录") }
+            for event in events.prefix(20) { print(event.summary) }
         case ["list"]:
-            try output(try Slot.available().map { Manager(slot: $0).status() })
-        case ["status"]: try output(manager.status())
+            try output(try Slot.available().map { Manager(slot: $0).checkedStatus(.cli) })
+        case ["status"]: try output(manager.checkedStatus(.cli))
         case ["verify"]:
             try manager.verify()
             print("签名与沙盒检查通过")
@@ -49,20 +71,25 @@ struct Entry {
         case ["rollback"]: try manager.rollback()
         case ["original"]: try manager.launch(second: false)
         case ["open"], ["open", "--background"]:
+            let checking = manager.processes().1 == nil
             try manager.launch(second: true, background: args.count == 2)
+            if !checking {
+                try output(manager.checkedStatus(.cli))
+                break
+            }
             let deadline = Date().addingTimeInterval(15)
             while Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
-            let result = manager.status()
+            let result = manager.checkedStatus(.cli)
             try output(result)
-            guard result.copyPID != nil else { throw DualError("启动 15 秒后未找到副本进程，暂不支持此组合。") }
+            guard result.copyPID != nil else { throw DualError("启动 15 秒后未找到副本进程，暂不支持此组合。", .earlyExit) }
         case ["stop"]: try manager.stopCopy()
         case ["trash"]: try manager.trash()
         case ["trash-backup"]: try manager.trash(backup: true)
         case ["help"], []:
             print(
-                "DualMac --cli [--slot N] list | status | verify | probe | create | original | open [--background] | stop | rebuild | rollback | trash-backup | trash"
+                "DualMac --cli [--slot N] list | status | logs | verify | probe | create | original | open [--background] | stop | rebuild | rollback | trash-backup | trash"
             )
-        default: throw DualError("未知参数，请使用 --cli help。")
+        default: throw DualError("未知参数，请使用 --cli help。", .arguments)
         }
     }
 }
