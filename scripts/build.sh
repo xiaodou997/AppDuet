@@ -11,6 +11,7 @@ bin="$(swift build -c release --show-bin-path)"
 mkdir -p .build/icons
 "$bin/DualMac" --cli manager-icon
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+install -m 644 LICENSE "$app/Contents/Resources/LICENSE"
 install -m 644 .build/icons/DualMac.icns "$app/Contents/Resources/DualMac.icns"
 install -m 755 "$bin/DualMac" "$app/Contents/MacOS/DualMac"
 for lang in en zh-Hans; do
@@ -31,8 +32,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>DualMac</string>
 <key>CFBundleIconFile</key><string>DualMac.icns</string>
-<key>CFBundleVersion</key><string>4</string>
-<key>CFBundleShortVersionString</key><string>0.3.0</string>
+<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>0.4.0</string>
+<key>NSHumanReadableCopyright</key><string>Copyright © 2026 AppDuet contributors. MIT License.</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
 <key>LSMinimumSystemVersion</key><string>13.0</string>

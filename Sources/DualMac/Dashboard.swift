@@ -46,6 +46,18 @@ private struct QuickAccess: View {
                 Label(item.name, systemImage: library.live.contains(item.id) ? "circle.fill" : "circle")
             }.disabled(item.state.copy == nil || library.busy)
         }
+        let browsers = library.browsers.filter { !$0.archived }
+        if !browsers.isEmpty {
+            Divider()
+            ForEach(browsers) { item in
+                Button {
+                    library.openBrowser(item)
+                } label: {
+                    Label("Chrome · " + item.label, systemImage: "globe")
+                }
+                .disabled(library.busy)
+            }
+        }
         Divider()
         if !library.message.isEmpty && (library.busy || library.failed) {
             Text(String(library.message.prefix(42)))
@@ -97,8 +109,10 @@ private enum Sheet: Identifiable {
     case edit(Profile)
     case verify(Profile)
     case diagnostics
+    case newBrowser
     var id: Int {
         switch self {
+        case .newBrowser: return -2
         case .diagnostics: return -1
         case .add(let s): return s.id
         case .edit(let p), .verify(let p): return p.id
@@ -108,7 +122,15 @@ private enum Sheet: Identifiable {
 
 private struct Dashboard: View {
     @ObservedObject var library: Library
-    @State private var compatibility = false
+    private enum Page: String { case copies, browser, guide }
+    @State private var page: Page = .copies
+    private var currentHint: String {
+        switch page {
+        case .copies: return "home.tip"
+        case .guide: return "inspect.privacy"
+        case .browser: return "browser.tip"
+        }
+    }
     @State private var filter = ""
     @State private var sheet: Sheet?
     @State private var change: Change?
@@ -325,13 +347,13 @@ private struct Dashboard: View {
             .help(L("lang.title")).accessibilityLabel(L("lang.title"))
     }
 
-    private func tab(_ guide: Bool) -> some View {
-        let selected = guide == compatibility
+    private func tab(_ destination: Page) -> some View {
+        let selected = destination == page
         return Button {
-            compatibility = guide
+            page = destination
         } label: {
             VStack(spacing: 9) {
-                Text(L(guide ? "home.guide" : "home.copies"))
+                Text(L("home." + destination.rawValue))
                     .font(.system(size: 14, weight: selected ? .semibold : .medium))
                     .foregroundStyle(selected ? Color.primary : Color.secondary)
                     .overlay(alignment: .bottom) {
@@ -348,7 +370,7 @@ private struct Dashboard: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44)
                 Text("AppDuet").font(.system(size: 24, weight: .bold, design: .rounded)).padding(.leading, -6)
                 Spacer()
-                if !compatibility {
+                if page == .copies {
                     Button {
                         if let slot = library.next { sheet = .add(slot) }
                     } label: {
@@ -357,15 +379,25 @@ private struct Dashboard: View {
                         .disabled(library.next == nil || library.source.source == nil)
                         .keyboardShortcut("n", modifiers: .command)
                     Divider().frame(height: 20)
+                } else if page == .browser {
+                    Button {
+                        sheet = .newBrowser
+                    } label: {
+                        Label(L("browser.new"), systemImage: "plus")
+                    }
+                    .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(
+                        "n", modifiers: .command)
+                    Divider().frame(height: 20)
                 }
                 languageMenu
                 settings
             }
             HStack(spacing: 22) {
-                tab(false)
-                tab(true)
+                tab(.copies)
+                tab(.browser)
+                tab(.guide)
                 Spacer()
-                if !compatibility {
+                if page == .copies {
                     Text(
                         L(
                             "home.count", library.live.count,
@@ -374,10 +406,10 @@ private struct Dashboard: View {
                     .foregroundStyle(.secondary).font(.callout.monospacedDigit()).padding(.bottom, 10)
                 }
             }.overlay(alignment: .bottom) { Divider() }
-            if compatibility {
-                CompatibilityView { compatibility = false }
-            } else {
-                copies
+            switch page {
+            case .copies: copies
+            case .browser: BrowserView(library: library)
+            case .guide: CompatibilityView { route in page = route == .profile ? .browser : .copies }
             }
             HStack(spacing: 8) {
                 if library.busy {
@@ -387,7 +419,7 @@ private struct Dashboard: View {
                 }
                 Text(
                     library.message.isEmpty
-                        ? L(compatibility ? "inspect.privacy" : "home.tip") : library.message
+                        ? L(currentHint) : library.message
                 )
                 .font(.callout).lineLimit(3).fixedSize(horizontal: false, vertical: true).textSelection(
                     .enabled
@@ -408,6 +440,7 @@ private struct Dashboard: View {
                 case .edit(let profile): Editor(library: library, slot: profile.slot, existing: profile)
                 case .verify(let profile): VerificationSheet(profile: profile)
                 case .diagnostics: DiagnosticsView(library: library)
+                case .newBrowser: BrowserEditor(library: library)
                 }
             }
             .alert(item: $change) { action in

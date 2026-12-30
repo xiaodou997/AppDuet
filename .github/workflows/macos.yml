@@ -18,6 +18,8 @@ jobs:
       - name: Check packaged languages and read-only inspection
         run: |
           app=./AppDuet.app
+          cmp LICENSE "$app/Contents/Resources/LICENSE"
+          "$app/Contents/MacOS/DualMac" --cli adapters | grep '"createProfile"'
           for lang in en zh-Hans; do
             plutil -lint "$app/Contents/Resources/$lang.lproj/Localizable.strings"
           done

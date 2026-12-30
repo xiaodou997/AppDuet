@@ -52,10 +52,19 @@ struct Entry {
         }
         if args.count == 2, args.first == "inspect" {
             let assessment = try Assessment.inspect(URL(fileURLWithPath: args[1]))
-            try output(["route": assessment.route.rawValue, "advice": L(assessment.reasonKey)])
+            struct Result: Encodable {
+                let route: AppRoute
+                let advice: String
+                let capabilities: [Capability]
+            }
+            try output(
+                Result(
+                    route: assessment.route, advice: L(assessment.reasonKey),
+                    capabilities: assessment.capabilities))
             return
         }
         switch args {
+        case ["adapters"]: try output(AppAdapter.catalog)
         case ["manager-icon"]:
             let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
                 ".build/icons")
@@ -92,7 +101,7 @@ struct Entry {
         case ["trash-backup"]: try manager.trash(backup: true)
         case ["help"], []:
             print(
-                "DualMac --cli [--slot N] list | status | logs | inspect APP | verify | probe | create | original | open [--background] | stop | rebuild | rollback | trash-backup | trash"
+                "DualMac --cli [--slot N] list | status | logs | adapters | inspect APP | verify | probe | create | original | open [--background] | stop | rebuild | rollback | trash-backup | trash"
             )
         default: throw DualError(L("errors.invalidArgument"), .arguments)
         }

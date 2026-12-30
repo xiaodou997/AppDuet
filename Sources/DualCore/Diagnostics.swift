@@ -6,6 +6,7 @@ import Foundation
 // Keep 0.2.x wire values stable. Only translate their presentation.
 public enum DiagnosticAction: String, Codable, CaseIterable {
     public var label: String { L("action." + String(describing: self)) }
+    case profile = "浏览器配置"
     case scan = "检查应用"
     case verify = "校验签名与权限"
     case probe = "试建副本"

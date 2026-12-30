@@ -38,6 +38,8 @@ final class Library: ObservableObject {
             reload()
         }
     }
+    @Published private(set) var browsers: [BrowserProfile] = []
+    private let browserLauncher = BrowserLauncher()
     @Published private(set) var profiles: [Profile] = []
     @Published var source = Manager().status()
     @Published private(set) var live = Set<Int>()
@@ -100,6 +102,12 @@ final class Library: ObservableObject {
 
     func reload() {
         login = SMAppService.mainApp.status
+        do { browsers = try BrowserProfiles().list() } catch {
+            browsers = []
+            message = L("browser.index")
+            failed = true
+            recordFailure(.profile, error: error)
+        }
         do {
             let slots = try Slot.available()
             source = Manager().checkedStatus(.app, wake: lastWake)
@@ -137,7 +145,7 @@ final class Library: ObservableObject {
     }
 
     private func recordFailure(_ action: DiagnosticAction, slot: Slot? = nil, error: Error) {
-        let state = Manager(slot: slot ?? .second).status()
+        let state = action == .profile ? nil : Manager(slot: slot ?? .second).status()
         let id = slot?.id ?? (action == .launch ? 1 : nil)
         DiagnosticLog.local.record(
             DiagnosticEvent(action, slot: id, error: error, state: state, wake: lastWake))
@@ -210,5 +218,55 @@ final class Library: ObservableObject {
         }
         login = SMAppService.mainApp.status
         if login == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
+}
+
+extension Library {
+    func saveBrowser(_ item: BrowserProfile?, _ label: String) {
+        run(L("browser.saving"), action: .profile, slot: nil) {
+            let store = BrowserProfiles()
+            if let item {
+                try store.update(item.id, label: label)
+                return L("browser.saved")
+            }
+            _ = try store.create(label: label)
+            return L("browser.created")
+        }
+    }
+
+    func archive(_ item: BrowserProfile, _ value: Bool) {
+        run(L("browser.saving"), action: .profile, slot: nil) {
+            try BrowserProfiles().update(item.id, archived: value)
+            return L(value ? "browser.didArchive" : "browser.didRestore")
+        }
+    }
+
+    func reveal(_ item: BrowserProfile) {
+        do {
+            let url = try BrowserProfiles().dataDirectory(item.id)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } catch {
+            failed = true
+            message = error.localizedDescription
+            recordFailure(.profile, error: error)
+        }
+    }
+
+    func openBrowser(_ item: BrowserProfile) {
+        guard !busy else { return }
+        failed = false
+        message = L("status.launch")
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await browserLauncher.open(item.id)
+                message = ""
+            } catch {
+                failed = true
+                message = error.localizedDescription
+                recordFailure(.profile, error: error)
+            }
+        }
     }
 }

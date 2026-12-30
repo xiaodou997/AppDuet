@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 struct CompatibilityView: View {
     @State private var result: Assessment?
     @State private var invalid = false
-    var openCopies: () -> Void
+    var openPage: (AppRoute) -> Void
 
     private func inspect() {
         let picker = NSOpenPanel()
@@ -34,8 +34,12 @@ struct CompatibilityView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                if result?.route == .copy {
-                    Button(L("inspect.go"), action: openCopies).controlSize(.regular)
+                if let result,
+                    result.capabilities.contains(.createCopy) || result.capabilities.contains(.createProfile)
+                {
+                    Button(L(result.route == .copy ? "inspect.go" : "home.browser")) {
+                        openPage(result.route)
+                    }.controlSize(.regular)
                 }
                 Button(action: inspect) { Label(L("inspect.select"), systemImage: "folder") }
                     .buttonStyle(.borderedProminent).controlSize(.large)
@@ -46,7 +50,7 @@ struct CompatibilityView: View {
                     if route != .copy { Divider().padding(.leading, 60) }
                     HStack(spacing: 14) {
                         Image(systemName: symbol(route)).font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(route == .copy ? Color.duet : .secondary)
+                            .foregroundStyle(route == .copy || route == .profile ? Color.duet : .secondary)
                             .frame(width: 32, height: 32)
                             .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
                         VStack(alignment: .leading, spacing: 4) {
@@ -57,11 +61,11 @@ struct CompatibilityView: View {
                         Spacer(minLength: 0)
                         Text(
                             L(
-                                route == .copy
+                                route == .copy || route == .profile
                                     ? "route.active" : (route == .web ? "route.future" : "route.advice"))
                         )
                         .font(.caption.weight(.medium)).foregroundStyle(
-                            route == .copy ? Color.duet : .secondary
+                            route == .copy || route == .profile ? Color.duet : .secondary
                         )
                         .fixedSize()
                     }.padding(.horizontal, 16).padding(.vertical, 12)
