@@ -59,7 +59,7 @@ public struct Manager {
         (s.sourcePID, s.copyPID) = processes()
         do { s.source = try bundle.check(source, copy: false) } catch {
             onIssue?(1, error)
-            s.issues.append("原版 · " + error.localizedDescription)
+            s.issues.append(L("common.originalPrefix") + error.localizedDescription)
         }
         if Storage.exists(directory) {
             do { try Storage.realDirectory(directory) } catch {
@@ -75,12 +75,12 @@ public struct Manager {
                 s.usage = try Usage.measure(copy)
             } catch {
                 onIssue?(slot.id, error)
-                s.issues.append("副本 · " + error.localizedDescription)
+                s.issues.append(L("common.copyPrefix") + error.localizedDescription)
             }
         }
         if Storage.exists(previous) {
             do { s.previous = try bundle.check(previous, copy: true) } catch {
-                s.issues.append("备份 · " + error.localizedDescription)
+                s.issues.append(L("common.backupPrefix") + error.localizedDescription)
             }
         }
         return s
@@ -103,7 +103,7 @@ public struct Manager {
         guard
             NSRunningApplication.runningApplications(withBundleIdentifier: bundle.copyID)
                 .allSatisfy({ $0.isTerminated })
-        else { throw DualError("请先退出\(slot.name)，原版可继续运行。", .running) }
+        else { throw DualError(L("errors.quit", slot.name), .running) }
     }
 
     public func verify() throws {
@@ -114,24 +114,30 @@ public struct Manager {
         }
     }
 
+    public static func supports(_ version: String) -> Bool {
+        let parts = version.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count >= 3 && parts[0] == "4" && parts[1] == "2"
+            && parts.dropFirst(2).allSatisfy { !$0.isEmpty && $0.utf8.allSatisfy { (48...57).contains($0) } }
+    }
+
     public enum Mode { case probe, create, rebuild }
 
     public func prepare(_ mode: Mode, tint: Tint? = nil) throws -> Report {
         try withLock {
             let build = try bundle.verified(source, copy: false)
-            guard build.version.hasPrefix("4.2.") else {
-                throw DualError("验证版只对微信 4.2.x 开放测试，当前为 \(build.label)。", .unsupported)
+            guard Self.supports(build.version) else {
+                throw DualError(L("errors.support", build.label), .unsupported)
             }
             if mode != .probe { try requireStopped() }
             if mode == .create && (Storage.exists(copy) || Storage.exists(previous)) {
-                throw DualError("目标已存在。创建不会覆盖现有副本。", .conflict)
+                throw DualError(L("errors.exists"), .conflict)
             }
             if mode == .rebuild {
                 // The existing local signature may use an earlier entitlement set.
                 // Do not launch it or copy any of its contents into the replacement.
                 _ = try bundle.check(copy, copy: true)
                 guard !Storage.exists(previous) else {
-                    throw DualError("已保留上一版。再次重建前请先将备份移到废纸篓。", .backup)
+                    throw DualError(L("errors.backup"), .backup)
                 }
             }
             let sourceSize = try Usage.measure(source)
@@ -144,7 +150,7 @@ public struct Manager {
             defer { if !retainWork { try? fm.removeItem(at: work) } }
             try Storage.clone(source, to: staged)
             guard try bundle.verified(staged, copy: false) == build else {
-                throw DualError("克隆期间应用版本变化，请重试。", .updated)
+                throw DualError(L("errors.changed"), .updated)
             }
             let before = try Usage.measure(staged)
             let currentColor =
@@ -154,7 +160,7 @@ public struct Manager {
             guard try bundle.verified(staged, copy: true) == build,
                 try bundle.verified(source, copy: false) == build
             else {
-                throw DualError("创建期间原版微信已变化，候选副本未安装。", .updated)
+                throw DualError(L("errors.changedAgain"), .updated)
             }
             let after = try Usage.measure(staged)
             switch mode {
@@ -162,7 +168,7 @@ public struct Manager {
             case .create:
                 try requireStopped()
                 guard renamex_np(staged.path, copy.path, UInt32(RENAME_EXCL)) == 0 else {
-                    throw posix("安装副本")
+                    throw posix(L("errors.install"))
                 }
             case .rebuild:
                 try requireStopped()
@@ -195,7 +201,7 @@ public struct Manager {
             let target = backup ? previous : copy
             _ = try bundle.check(target, copy: true)
             guard backup || !Storage.exists(previous) else {
-                throw DualError("请先处理上一版备份，移除副本不会自动删除备份。", .backup)
+                throw DualError(L("errors.removeBackup"), .backup)
             }
             if directory == Self.root { Slot.remember([slot]) }
             try fm.trashItem(at: target, resultingItemURL: nil)
@@ -216,8 +222,10 @@ public struct Manager {
     public func stopCopy() throws {
         try withLock {
             _ = try bundle.check(copy, copy: true)
-            guard let app = running(copy: true) else { throw DualError("\(slot.name) 没有运行。", .stopped) }
-            guard app.terminate() else { throw DualError("\(slot.name) 未接受退出请求，请在应用内正常退出。") }
+            guard let app = running(copy: true) else {
+                throw DualError(L("errors.stopped", slot.name), .stopped)
+            }
+            guard app.terminate() else { throw DualError(L("errors.cannotQuit", slot.name)) }
         }
     }
 }

@@ -7,3 +7,14 @@ xcuserdata/
 *.dmg
 *.log
 .env
+
+.swiftpm/
+*.xcresult/
+*.zip
+*.pkg
+*.p12
+*.p8
+*.mobileprovision
+*.provisionprofile
+.env.*
+!.env.example

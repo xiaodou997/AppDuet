@@ -1,0 +1,273 @@
+/* about */
+"about.dev" = "Development build";
+
+/* action */
+"action.command" = "Command line";
+"action.create" = "Create copy";
+"action.discard" = "Remove backup";
+"action.launch" = "Open app";
+"action.loginItem" = "Login item";
+"action.mark" = "Manual snapshot";
+"action.mismatch" = "Versions differ";
+"action.observe" = "Copy exited";
+"action.probe" = "Test build";
+"action.rebuild" = "Rebuild copy";
+"action.remove" = "Remove copy";
+"action.rollback" = "Restore previous build";
+"action.scan" = "Check app";
+"action.stop" = "Request quit";
+"action.verify" = "Verify signature and permissions";
+
+/* app */
+"app.number" = "WeChat {0}";
+"app.wechat" = "WeChat";
+
+/* check */
+"check.both" = "Both accounts stay signed in";
+"check.counter" = "Manual checks · {0}/{1}";
+"check.note" = "Sign in to {0} with a second test account. Ask a contact to message both accounts. Check background alerts before opening them.";
+"check.quit" = "The original still receives messages after quitting the copy";
+"check.receive" = "Both accounts receive messages in the background";
+"check.reply" = "Notifications open the correct account and chat";
+"check.reset" = "Reset";
+"check.title" = "{0} · Message checks";
+"check.wake" = "Both accounts receive messages after relaunch or wake";
+
+/* common */
+"common.backupPrefix" = "Backup · ";
+"common.cancel" = "Cancel";
+"common.continue" = "Continue";
+"common.copyPrefix" = "Copy · ";
+"common.finish" = "Done";
+"common.original" = "Original";
+"common.originalPrefix" = "Original · ";
+"common.unknown" = "Unknown";
+
+/* editor */
+"editor.field" = "Label (optional)";
+"editor.alias" = "Label, e.g. Work or Personal";
+"editor.color" = "Icon color";
+"editor.confirm" = "Create copy";
+"editor.created" = "{0} created. Exclusive size: ";
+"editor.creating" = "Creating {0}…";
+"editor.edit" = "Edit {0}";
+"editor.hint" = "Labels appear here and in the menu bar. The Dock icon changes on the next rebuild. Running apps are left untouched.";
+"editor.new" = "Create {0}";
+"editor.reuse" = "Reusing this number may restore a previous sign-in.";
+"editor.save" = "Save";
+"editor.saved" = "Saved the display settings for {0}.";
+"editor.subtitle" = "The number is fixed. Sign in through WeChat.";
+"editor.warning" = "Only the app bundle is copied. The local signature keeps App Sandbox, but not the original Hardened Runtime. Sign-in, notifications and updates may be affected.";
+
+/* errors */
+"errors.after15" = "No copy detected 15 seconds after launch. Check compatibility.";
+"errors.backup" = "Move the previous backup to the Trash before rebuilding again.";
+"errors.busy" = "Another AppDuet operation is in progress.";
+"errors.cannotQuit" = "{0} declined the quit request. Quit from inside the app.";
+"errors.changed" = "The app changed during cloning. Try again.";
+"errors.changedAgain" = "WeChat changed during the build. The copy was not installed.";
+"errors.checkVolume" = "Check volume";
+"errors.clone" = "APFS clone failed";
+"errors.earlyExit" = "Process not found after launch";
+"errors.entitlements" = "Unexpected permissions or system integrations in this copy.";
+"errors.exists" = "A copy or backup already exists. Nothing was replaced.";
+"errors.folder" = "Open the AppDuet directory";
+"errors.icon" = "Unable to generate the icon.";
+"errors.identity" = "The app identity does not match. This path was left untouched.";
+"errors.install" = "Install copy";
+"errors.invalidArgument" = "Unknown option. Use --cli help.";
+"errors.invalidSlot" = "Choose a whole number starting at 2.";
+"errors.logs" = "Unexpected log file. It was neither read nor replaced.";
+"errors.lost" = "{0} is no longer running 15 seconds after launch. Check if it was closed.";
+"errors.metadata" = "Cannot read app metadata.";
+"errors.overflow" = "No new copy number is available.";
+"errors.path" = "Cannot use a link or unexpected directory · {0}";
+"errors.prefix" = "Failed · {0}";
+"errors.quit" = "Quit {0} first. The original can keep running.";
+"errors.readLogs" = "Read diagnostics";
+"errors.readPackage" = "Cannot read the app bundle.";
+"errors.removeBackup" = "Remove or restore the backup before removing this copy.";
+"errors.sameVolume" = "Place the original and the copy on the same APFS volume. No files were copied.";
+"errors.sandbox" = "App Sandbox is missing. The operation was stopped.";
+"errors.space" = "Not enough space. Keep at least {0} free.";
+"errors.stat" = "Read file attributes";
+"errors.stopped" = "{0} is not running.";
+"errors.support" = "This preview supports WeChat 4.2.x. Installed version: {0}.";
+"errors.swap" = "Could not swap the two builds";
+"errors.target" = "The clone destination already exists. No files were copied.";
+"errors.tool" = "{0} failed ({1}) · {2}";
+"errors.version" = "The app has no version or build number.";
+"errors.writeLog" = "Could not save local diagnostics.";
+
+/* fault */
+"fault.app" = "App operation failed";
+"fault.arguments" = "Invalid command arguments";
+"fault.backup" = "Previous backup needs attention";
+"fault.capacity" = "Low disk space";
+"fault.cocoa" = "File or application error";
+"fault.conflict" = "Destination exists";
+"fault.earlyExit" = "No process detected after 15 seconds";
+"fault.filesystem" = "File operation failed";
+"fault.icon" = "Icon generation failed";
+"fault.identity" = "App identity mismatch";
+"fault.launch" = "Launch request failed";
+"fault.lock" = "Operation in progress";
+"fault.metadata" = "Invalid app metadata";
+"fault.other" = "Other error";
+"fault.permissions" = "Cannot read signing entitlements";
+"fault.running" = "Copy still running";
+"fault.sandbox" = "Unexpected sandbox permissions";
+"fault.service" = "System service error";
+"fault.sign" = "Local signing failed";
+"fault.stopped" = "Copy not running";
+"fault.system" = "System call failed";
+"fault.unsafePath" = "Unexpected path";
+"fault.unsupported" = "Unsupported version";
+"fault.updated" = "Source changed during creation";
+"fault.verify" = "Signature check failed";
+"fault.volume" = "Same APFS volume required";
+
+/* home */
+"home.install" = "Install WeChat at /Applications/WeChat.app or open Compatibility to check another app.";
+"home.add" = "Add copy";
+"home.copies" = "My copies";
+"home.count" = "Running · {0} of {1}";
+"home.disk" = "{0} exclusive";
+"home.finder" = "Show in Finder";
+"home.first" = "Add a copy to sign in to a second account in a separate window.";
+"home.guide" = "Compatibility";
+"home.idle" = "Stopped";
+"home.launch" = "Open";
+"home.launchName" = "Open {0}";
+"home.mismatch" = "Versions differ. Check compatibility.";
+"home.missing" = "Original app not found";
+"home.noMatches" = "No matching copies";
+"home.running" = "Running";
+"home.search" = "Search by number, label or color";
+"home.show" = "Show";
+"home.showName" = "Show {0}";
+"home.tip" = "Running means the app is open. Check sign-in inside the app.";
+
+/* inspect */
+"inspect.button" = "Check";
+"inspect.eligible" = "Version eligible for testing. The original signature and sandbox will be checked before creation.";
+"inspect.go" = "My copies";
+"inspect.invalid" = "Cannot read this app’s metadata";
+"inspect.native" = "Add an account in Settings. Right-click another account to look for Open in Window.";
+"inspect.note" = "Select an app for guidance. Only WeChat supports copies here.";
+"inspect.path" = "Choose the original at /Applications/WeChat.app.";
+"inspect.privacy" = "Reads app details only. No apps are opened or modified.";
+"inspect.profiles" = "Use the browser’s profile manager. AppDuet does not manage its profiles yet.";
+"inspect.select" = "Choose app";
+"inspect.title" = "How can I use a second account?";
+"inspect.unknown" = "No verified method for this app. Check its own account settings first.";
+"inspect.version" = "This build is outside the supported WeChat 4.2.x series.";
+
+/* lang */
+"lang.system" = "System default";
+"lang.title" = "Language";
+
+/* log */
+"log.app" = "App";
+"log.both" = "Original and copy {0}";
+"log.clear" = "Clear…";
+"log.clearInfo" = "Only AppDuet logs on this Mac will be cleared. Your apps and settings will stay intact.";
+"log.clearTitle" = "Clear all diagnostics?";
+"log.cleared" = "Diagnostics cleared.";
+"log.cli" = "CLI";
+"log.code" = "Error {0}";
+"log.copied" = "Copied entries: {0}";
+"log.copy" = "Copy {0}";
+"log.copyButton" = "Copy summary";
+"log.copyFailed" = "Could not copy.";
+"log.empty" = "No diagnostics yet";
+"log.emptyErrors" = "No errors recorded";
+"log.erase" = "Clear";
+"log.failed" = "Cannot access diagnostics. Check available disk space and file permissions.";
+"log.hint" = "Copies up to 20 visible entries. Nothing is sent automatically.";
+"log.hours" = "{0} h {1} min";
+"log.mark" = "Record snapshot";
+"log.marked" = "Snapshot recorded.";
+"log.minutes" = "{0} min {1} s";
+"log.notRunning" = "No process detected";
+"log.only" = "Errors only";
+"log.original" = "Original {0}";
+"log.policy" = "Up to 200 entries are kept locally for 30 days. Record a snapshot to save versions and process status. Normal exits may also appear here.";
+"log.refresh" = "Refresh logs";
+"log.reveal" = "Show folder";
+"log.running" = "Process running";
+"log.seconds" = "{0} s";
+"log.slot" = "WeChat {0}";
+"log.title" = "Diagnostics";
+"log.unavailable" = "Logs unavailable";
+"log.uptime" = "Uptime {0}";
+"log.wake" = "{0} since wake";
+
+/* menu */
+"menu.check" = "Message checks…";
+"menu.discard" = "Remove previous backup…";
+"menu.edit" = "Label and color…";
+"menu.manage" = "Manage copies…";
+"menu.manageSlot" = "Manage {0}";
+"menu.original" = "WeChat · Original";
+"menu.quit" = "Quit {0}";
+"menu.rebuild" = "Rebuild from original…";
+"menu.remove" = "Remove copy…";
+"menu.rollback" = "Restore previous build…";
+"menu.verify" = "Verify signature and sandbox";
+
+/* note */
+"note.rebuild" = "Rebuild this copy from the original and keep its previous app bundle. Chat data will not be backed up.";
+"note.remove" = "Only this app bundle will move to the Trash. Account data and the original app will stay intact.";
+"note.rollback" = "Swap the current and previous builds. Rolling back an app cannot reverse changes to its data format.";
+"note.stop" = "Only this copy will quit. Other instances will keep running.";
+
+/* op */
+"op.discard" = "Remove backup";
+"op.rebuild" = "Rebuild";
+"op.remove" = "Remove";
+"op.rollback" = "Restore";
+"op.stop" = "Quit";
+"op.trash" = "Move to Trash";
+"op.working" = "{0} · {1}…";
+
+/* route */
+"route.active" = "Experimental";
+"route.advice" = "Guidance";
+"route.builtIn" = "Built-in accounts";
+"route.builtIn.detail" = "Use the app’s own account or window controls when they already support simultaneous sign-in.";
+"route.copy" = "Separate app copy";
+"route.copy.detail" = "Try a locally signed APFS copy of WeChat 4.2.x. Compatibility varies by build.";
+"route.future" = "Planned";
+"route.profile" = "Separate profiles";
+"route.profile.detail" = "For apps with profile support, start with their built-in profile manager.";
+"route.unknown" = "Not verified";
+"route.web" = "Separate web sessions";
+"route.web.detail" = "Separate sign-in windows for web services are under consideration.";
+
+/* settings */
+"settings.approve" = "Approve in System Settings…";
+"settings.login" = "Open AppDuet at login";
+"settings.quit" = "Quit AppDuet";
+"settings.refresh" = "Refresh";
+"settings.reuse" = "Reuse a previous number";
+"settings.title" = "Settings";
+
+/* status */
+"status.both" = "{0} and the original passed signature and sandbox checks.";
+"status.checking" = "Checking…";
+"status.launch" = "Opening…";
+"status.quit" = "Quitting…";
+"status.quitSent" = "Asked {0} to quit.";
+"status.rebuilt" = "Rebuilt {0}. The previous build is still available.";
+"status.removed" = "Moved to the Trash. Account data was kept.";
+"status.restored" = "Restored the previous build of {0}.";
+"status.verified" = "Signature and sandbox checks passed";
+
+/* tint */
+"tint.blue" = "Blue";
+"tint.jade" = "Jade";
+"tint.orange" = "Orange";
+"tint.rose" = "Rose";
+"tint.slate" = "Graphite";
+"tint.violet" = "Violet";

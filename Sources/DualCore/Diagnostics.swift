@@ -3,7 +3,9 @@ import Foundation
 
 // The log accepts typed events only. Raw CLI arguments, command stderr, user-defined
 // aliases, file paths and localized error descriptions must never enter a report.
-public enum DiagnosticAction: String, Codable {
+// Keep 0.2.x wire values stable. Only translate their presentation.
+public enum DiagnosticAction: String, Codable, CaseIterable {
+    public var label: String { L("action." + String(describing: self)) }
     case scan = "检查应用"
     case verify = "校验签名与权限"
     case probe = "试建副本"
@@ -21,7 +23,8 @@ public enum DiagnosticAction: String, Codable {
     case mark = "手动记录"
 }
 
-public enum Fault: String, Codable {
+public enum Fault: String, Codable, CaseIterable {
+    public var label: String { L("fault." + String(describing: self)) }
     case app = "应用操作失败"
     case metadata = "应用信息无效"
     case identity = "应用标识不匹配"
@@ -63,7 +66,7 @@ public enum Fault: String, Codable {
 }
 
 public struct DiagnosticEvent: Codable, Identifiable {
-    public enum Channel: String, Codable { case app, cli }
+    public enum Channel: String, Codable, CaseIterable { case app, cli }
     public let id: UUID
     public let time: Date
     public let action: DiagnosticAction
@@ -122,34 +125,38 @@ public struct DiagnosticEvent: Codable, Identifiable {
     }
 
     public var summary: String {
-        var parts = [ISO8601DateFormatter().string(from: time), channel == .app ? "管理器" : "命令行"]
-        if let slot { parts.append(slot == 1 ? "原版" : "微信 \(slot)") }
-        if action != .command || channel != .cli { parts.append(action.rawValue) }
+        var parts = [
+            ISO8601DateFormatter().string(from: time), channel == .app ? L("log.app") : L("log.cli"),
+        ]
+        if let slot { parts.append(slot == 1 ? L("common.original") : L("app.number", slot)) }
+        if action != .command || channel != .cli { parts.append(action.label) }
         parts.append(details)
         return parts.joined(separator: " · ")
     }
     private func duration(_ seconds: Int) -> String {
         let hours = seconds / 3600
         let minutes = (seconds % 3600) / 60
-        if hours > 0 { return "\(hours) 小时 \(minutes) 分钟" }
-        if minutes > 0 { return "\(minutes) 分 \(seconds % 60) 秒" }
-        return "\(seconds) 秒"
+        if hours > 0 { return L("log.hours", hours, minutes) }
+        if minutes > 0 { return L("log.minutes", minutes, seconds % 60) }
+        return L("log.seconds", seconds)
     }
 
     public var details: String {
         var parts: [String] = []
-        if let fault { parts.append(fault.rawValue) }
-        if let code { parts.append("错误码 \(code)") }
-        if let running, lifetimeSeconds == nil || !running { parts.append(running ? "进程在运行" : "未检测到进程") }
-        if let lifetimeSeconds { parts.append("运行 \(duration(lifetimeSeconds))") }
-        if let secondsSinceWake { parts.append("唤醒后 \(duration(secondsSinceWake))") }
-        parts.append("双开 \(managerVersion ?? "开发版")")
+        if let fault { parts.append(fault.label) }
+        if let code { parts.append(L("log.code", code)) }
+        if let running, lifetimeSeconds == nil || !running {
+            parts.append(running ? L("log.running") : L("log.notRunning"))
+        }
+        if let lifetimeSeconds { parts.append(L("log.uptime", duration(lifetimeSeconds))) }
+        if let secondsSinceWake { parts.append(L("log.wake", duration(secondsSinceWake))) }
+        parts.append("AppDuet " + (managerVersion ?? L("about.dev")))
         parts.append("macOS \(systemVersion)")
         if let original, original == copy {
-            parts.append("原版与副本 \(original)")
+            parts.append(L("log.both", original))
         } else {
-            if let original { parts.append("原版 \(original)") }
-            if let copy { parts.append("副本 \(copy)") }
+            if let original { parts.append(L("log.original", original)) }
+            if let copy { parts.append(L("log.copy", copy)) }
         }
         return parts.joined(separator: " · ")
     }
@@ -181,13 +188,13 @@ public struct DiagnosticLog {
             var records: [DiagnosticEvent] = []
             if lstat(file.path, &info) == 0 {
                 guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1, info.st_size <= 1024 * 1024 else {
-                    throw DualError("日志文件异常，未读取或覆盖。", .unsafePath)
+                    throw DualError(L("errors.logs"), .unsafePath)
                 }
                 let decoder = JSONDecoder()
                 decoder.dateDecodingStrategy = .iso8601
                 records = try decoder.decode([DiagnosticEvent].self, from: Data(contentsOf: file))
             } else if errno != ENOENT {
-                throw posix("读取诊断日志")
+                throw posix(L("errors.readLogs"))
             }
             let before = records.map(\.id)
             records.removeAll { now.timeIntervalSince($0.time) > Self.retention }

@@ -1,0 +1,24 @@
+name: macOS
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test without installed clients
+        run: swift test
+      - name: Build and check the local signature
+        run: ./scripts/build.sh
+      - name: Check packaged languages and read-only inspection
+        run: |
+          app=./AppDuet.app
+          for lang in en zh-Hans; do
+            plutil -lint "$app/Contents/Resources/$lang.lproj/Localizable.strings"
+          done
+          "$app/Contents/MacOS/DualMac" --cli inspect "$app" | grep '"unknown"'

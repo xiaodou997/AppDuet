@@ -1,0 +1,20 @@
+# Contributing to AppDuet · 参与贡献
+
+## Get started
+
+Use `swift test` and `./scripts/build.sh` on a Mac. The default suite uses temporary fixtures and skips the real app test. With an eligible WeChat installation, `DUALMAC_TEST_WECHAT=1 swift test` explicitly opts into building temporary copies. It does not sign in or launch them. Public CI uses the default suite only.
+
+- Keep decisions about app capabilities in [Compatibility.swift](Sources/DualCore/Compatibility.swift). Inspection must be read-only, initiated by the user and separate from authorization to create a copy.
+- For new app requests, describe the problem, the built-in alternative and evidence for each capability in the [compatibility template](.github/ISSUE_TEMPLATE/compatibility.md). A running process is not proof of simultaneous message delivery.
+- Preserve existing slot identifiers, paths and log decoding. Do not commit app bundles, credentials, real user data or private diagnostics. Never post sensitive security reports or account details in a public issue.
+- Update both language tables under [Resources](Sources/DualCore/Resources). Use stable keys and numbered placeholders such as `{0}`. Preserve placeholder numbers across translations. Test both languages and narrow layouts. Adding a new language also requires updating the language selector, package resources and build script.
+- Contributions are made under the [MIT license](LICENSE). Only submit material you have permission to share.
+
+## 参与方式
+
+使用 `swift test` 和 `./scripts/build.sh`。默认测试使用临时样例，跳过真实应用包测试。明确设置 `DUALMAC_TEST_WECHAT=1` 才会在临时目录内制作测试副本，不会启动客户端或登录账号。
+
+- 新应用建议请填写[兼容性模板](.github/ISSUE_TEMPLATE/compatibility.md)，说明使用频率、原生功能缺口和实测结果。区分进程可以启动、两个号能同时收信和通知可正确跳转。
+- 兼容性检查只读且由用户触发。保留原有分身标识、路径与日志解码能力。不要提交应用包、凭据或个人日志。公开反馈请移除账号、消息、二维码和设备标识。
+- 修改界面时同步维护两个语言表，保留 `{0}` 等占位符编号。增加语言还要更新选择器和构建脚本。
+- 贡献内容适用[MIT 许可证](LICENSE)。请确认你有权分享提交的材料。

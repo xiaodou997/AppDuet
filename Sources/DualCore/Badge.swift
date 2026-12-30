@@ -4,12 +4,12 @@ public enum Tint: String, CaseIterable {
     case blue, violet, orange, rose, jade, slate
     public var label: String {
         switch self {
-        case .blue: return "蓝色"
-        case .violet: return "紫色"
-        case .orange: return "橙色"
-        case .rose: return "粉色"
-        case .jade: return "青色"
-        case .slate: return "石墨"
+        case .blue: return L("tint.blue")
+        case .violet: return L("tint.violet")
+        case .orange: return L("tint.orange")
+        case .rose: return L("tint.rose")
+        case .jade: return L("tint.jade")
+        case .slate: return L("tint.slate")
         }
     }
 
@@ -115,7 +115,7 @@ public enum Badge {
                 NSGraphicsContext.restoreGraphicsState()
                 let filename = "icon_\(size)x\(size)" + (scale == 2 ? "@2x" : "") + ".png"
                 guard let png = image.representation(using: .png, properties: [:]) else {
-                    throw DualError("无法生成图标。", .icon)
+                    throw DualError(L("errors.icon"), .icon)
                 }
                 try png.write(
                     to: folder.appendingPathComponent(filename))

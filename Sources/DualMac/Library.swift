@@ -29,6 +29,15 @@ struct Profile: Identifiable {
 
 @MainActor
 final class Library: ObservableObject {
+    @Published var language = Language.preference {
+        didSet {
+            guard oldValue != language else { return }
+            Language.preference = language
+            message = ""
+            failed = false
+            reload()
+        }
+    }
     @Published private(set) var profiles: [Profile] = []
     @Published var source = Manager().status()
     @Published private(set) var live = Set<Int>()
@@ -158,7 +167,7 @@ final class Library: ObservableObject {
         guard !busy else { return }
         let manager = Manager(slot: slot ?? .second)
         let watch = slot.map { !live.contains($0.id) } ?? false
-        run("正在打开…", action: .launch, slot: slot) {
+        run(L("status.launch"), action: .launch, slot: slot) {
             try manager.launch(second: slot != nil)
             return ""
         }
@@ -171,10 +180,11 @@ final class Library: ObservableObject {
                 self.watchers[slot.id] = nil
                 self.refresh()
                 if !self.live.contains(slot.id) {
-                    self.recordFailure(.launch, slot: slot, error: DualError("启动检查未找到进程", .earlyExit))
+                    self.recordFailure(
+                        .launch, slot: slot, error: DualError(L("errors.earlyExit"), .earlyExit))
                     guard !self.failed && !self.busy else { return }
                     self.failed = true
-                    self.message = "\(slot.name) 启动 15 秒后未检测到进程，请确认是否已退出。"
+                    self.message = L("errors.lost", slot.name)
                 }
             }
         }
@@ -182,9 +192,9 @@ final class Library: ObservableObject {
 
     func stop(_ slot: Slot) {
         watchers.removeValue(forKey: slot.id)?.cancel()
-        run("正在退出…", action: .stop, slot: slot) {
+        run(L("status.quit"), action: .stop, slot: slot) {
             try Manager(slot: slot).stopCopy()
-            return "已请求\(slot.name)正常退出。"
+            return L("status.quitSent", slot.name)
         }
     }
 

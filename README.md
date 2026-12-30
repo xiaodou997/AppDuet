@@ -1,72 +1,71 @@
-# 双开 0.2.1 · 微信分身管理器
+# AppDuet
 
-在同一个 macOS 桌面上使用原版微信和多个独立编号的副本。从菜单栏快速打开或切换微信，在管理窗口添加分身、编辑备注和颜色、检查签名、重建或回退。
+**English** · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [Roadmap / 路线图](docs/roadmap.md)
 
-**本机已由用户确认两个微信账号可同时登录、正常收信。** 该结果对应 macOS 27.2.1 和微信 4.2.1（270627），沿用 0.1 制作的「微信 2」。新版已通过第三、第四个应用包的临时构建和独立维护测试。三个及以上账号同时登录、通知点击归属、休眠与重启后的登录恢复尚待验证。
+AppDuet is a native macOS menu bar utility for using two accounts on the same desktop. Give each copy a label and color, launch or focus it from the menu bar, and check how another app handles multiple accounts.
 
-![双开管理窗口](docs/dashboard.png)
+![AppDuet showing the original WeChat app and a separate copy](docs/dashboard-en.png)
 
-## 日常使用
+**Version 0.3.0 can create experimental copies of WeChat 4.2.x only.** One tester confirmed simultaneous sign-in and message delivery on two accounts with WeChat 4.2.1 (270627) and macOS 27.2.1. Three or more signed-in accounts, notification routing and recovery after an update or wake remain unverified.
 
-1. 打开项目根目录的 `双开.app`。既有「微信 2」将直接显示，不需要重建。Mac 菜单栏的两个重叠方块可以打开原版、切换分身或返回管理窗口。关闭管理窗口后菜单栏仍可使用。退出管理器不会退出微信。
-2. 点「添加分身」，按需填写备注、从六种图标颜色中选择，确认后才会创建。点击新行的「启动」，在微信里用另一个账号正常登录。运行状态只代表进程存活。
-3. 每个副本行的「…」提供备注与颜色、收信验证、访达定位、签名检查和独立退出。备注仅用于管理窗口和菜单栏。改色在管理窗口立即可见，Dock 中已安装副本的图标在下次重建时更新。管理器不读取账号、消息、二维码、钥匙串或登录令牌。
-4. 维护时仅需退出对应副本。先处理该副本的上一版备份，再次重建或移除。移除会将应用包移至废纸篓，保留账号数据。「添加分身」跳过本机已记录的旧编号。如要沿用旧编号，点齿轮里的「重新使用旧编号」。旧编号可能恢复原先的登录状态。
-5. 「登录时打开双开」默认关闭。选择开启时由 macOS 管理登录项，仅针对管理器，不会自动登录或启动任何微信。此项没有在用户系统上做注册实测。
+## Build and run
 
-原版必须位于 `/Applications/WeChat.app`。副本位于 `~/Applications/双开/微信 N.app`，编号从 2 开始。仅开放微信 4.2.x 构建，未验证所有版本。编号决定路径、Bundle ID、通信组和备份位置，修改备注不会改变这些属性。备注、配色、历史编号和各副本手动勾选结果保存在本机偏好设置中。
-
-## 反馈问题
-
-遇到启动失败、更新后打不开或无法收信时，打开「双开」右上角齿轮 → **诊断日志**。操作失败时也可直接点「查看日志」。
-
-1. 若问题仍在，先点「记录现场」。它会记录原版与各分身是否运行、版本、运行时长（若可用），以及管理器最近一次观察到唤醒后经过的时间。记录不包含屏幕截图。
-2. 确认列表中的记录后点「复制摘要」，复制当前筛选结果中最近的 20 条以内记录。可勾选「只看错误」，但手动记录和退出观察会被隐藏。反馈时附上问题发生时间、当时的操作和看到的现象。
-3. 「查看文件夹」可定位本机日志目录。「清空」仅清理本地诊断记录。
-
-### 本地日志范围
-
-- 日志保存在 `~/Library/Logs/DualMac/diagnostics.json`。最多保留 200 条，在启动、读取或写入时清理 30 天以前的记录。相同的扫描错误、版本不一致提示在一小时内合并。没有记录时文件可能尚未创建。
-- 覆盖管理窗口和命令行的创建、重建、签名、启动、退出请求、回退、移除等失败。记录固定错误类别、可用的错误码、系统与应用版本、时间和分身编号。管理器运行时还会记录收到的副本退出通知。正常退出也会产生此类观察，不能据此判断崩溃。
-- 不记录聊天、账号、备注、二维码、用户路径、命令参数或原始错误输出。无自动上传。日志不会判断微信是否在线、是否漏收消息，也不会分析客户端崩溃报告。退出管理器后不再监听进程退出和系统唤醒。
-- 其他软件的支持顺序见[后续规划](docs/roadmap.md)。
-
-## 签名、空间与更新
-
-- 建议先用测试号，备份重要记录。主程序使用本地临时签名，启用 App Sandbox，使用独立 Bundle ID 和通信组。它没有腾讯的签名身份和原版的 Hardened Runtime 标记。部分功能或账号验证可能受限，无法保证与官方客户端行为一致或数据完全隔离。
-- 不修改原版和嵌套二进制。只在副本中替换名称、图标与标识，不注册原版的链接协议，省略原版分享和文件提供扩展。无需管理员或辅助功能权限。若出现访问原版私有数据、退出原账号或降低系统保护的提示，请取消并停止测试。
-- 要求同一 APFS 卷，按完整应用逻辑大小再加 512 MiB 预留空间，以应对文件回退复制。界面中「独占」只统计当前应用包内文件的独占数据，不含文件系统元数据、备份、缓存和聊天数据。原版更新后这个数字可能增大。
-- 先更新原版，再决定是否重建。重建先在临时目录验证新副本，交换后保留上一版，回退可以再次交换。再次重建或移除副本前需先处理备份。回退应用包不能回退聊天数据。系统或应用升级后请重新验证登录和收信。
-- 当前只为微信制作副本。Telegram for macOS 可先用内置的添加账号、所有账号通知和「在窗口中打开」。见[设计与选型](docs/design.md)和[验证记录](docs/verification.md)。
-
-## 构建与测试
-
-需要 macOS 13+、Swift 5.9+ 和 Xcode 命令行工具。本机用 macOS 27.2.1、Xcode 自带 Swift 6.4.2 构建。没有第三方依赖。构建前请先退出管理器，无需退出原版微信。生成的应用包不纳入 Git。
+Use macOS 13 or later, Swift 5.9 or later and the Xcode command line tools. AppDuet has no third-party package dependencies. The normal test suite and build require no chat client. Quit the manager before rebuilding it. Leave your other apps running.
 
 ```bash
 swift test
 ./scripts/build.sh
-open ./双开.app
+open ./AppDuet.app
 ```
 
-若要在临时目录以本机官方微信测试两个副本的克隆、重建和回退，可运行 `DUALMAC_TEST_WECHAT=1 swift test`。测试结束后自动清理临时目录，不启动客户端。
+The script builds a locally signed app for your Mac. It does not install anything in the system Applications folder. The globe menu switches between System default, English and Simplified Chinese. The manager keeps its legacy identifiers and storage paths across language changes and upgrades.
 
-命令行默认指定「微信 2」。用 `--cli --slot N 命令` 显式选择其他编号。命令行指定历史编号时也可能恢复先前登录状态。`probe` 会在本机制作并校验临时副本，随后清理，不安装、不启动。
+## Choosing an approach
+
+Open **Compatibility → Choose app**. AppDuet reads basic metadata from the selected bundle. It does not launch or change the selection. Recommendations do not certify that a client can keep two accounts online.
+
+| Approach | Availability |
+| --- | --- |
+| Separate app copy | Experimental support for WeChat 4.2.x at `/Applications/WeChat.app`. Creation requires additional signature, sandbox, storage and version checks. |
+| Built-in accounts | Guidance for recognized clients with native account controls. |
+| Separate profiles | Guidance for recognized browsers. AppDuet does not access existing browser profiles. |
+| Separate web sessions | Planned. |
+| Unknown app | Reported as unverified. No generic cloning action. |
+
+![Compatibility guidance](docs/compatibility-en.png)
+
+## Using a copy
+
+1. Back up important data and start with a test account. From **My copies**, choose **Add copy** (⌘N). Assign a label and color. Sign in directly inside WeChat.
+2. **Open** launches a client. **Show** focuses it. Running status indicates a process, not a signed-in account. Use the row menu for message checks and maintenance. When four or more copies exist, search by number, label or color.
+3. Closing the window leaves the menu bar available. Quitting AppDuet leaves clients running. Opening the manager at login is optional and off by default.
+4. Quit only the affected copy before rebuilding or removing it. Rebuilding retains one previous app bundle. Rollback swaps the builds and cannot undo a data migration. Removing a copy keeps its account data. Reusing a previous number may restore an earlier sign-in.
+
+### Compatibility and trust
+
+The original bundle is left intact. Copies use their own bundle identifiers and communication groups. The copy keeps App Sandbox but uses a local ad hoc signature without the original developer identity or Hardened Runtime. Sign-in, notifications and updates may be affected. Full data isolation is not guaranteed. The copy omits the original URL handlers, share extension and file provider. Stop if asked to access the original client’s private data or weaken macOS protections.
+
+Copies live in `~/Applications/双开/微信 N.app` on the same APFS volume as the original. AppDuet reserves the full logical size plus 512 MiB for the build. Exclusive size counts private app file data only. It excludes account data, caches, backups and filesystem metadata.
+
+## Local diagnostics
+
+**Diagnostics → Record snapshot** saves app versions, process status and timing information. **Copy summary** copies at most 20 visible entries. Review summaries before sharing. Normal quits can appear as observations. AppDuet cannot verify message delivery or diagnose a crash from process state alone.
+
+Up to 200 events are kept locally in `~/Library/Logs/DualMac/diagnostics.json`. Entries older than 30 days are pruned on launch, read or write. AppDuet does not upload logs or collect messages, QR codes, login credentials, labels or user paths in diagnostic entries.
+
+## Command line
 
 ```bash
-dual="./双开.app/Contents/MacOS/DualMac"
-"$dual" --cli logs
-"$dual" --cli list
-"$dual" --cli status
-"$dual" --cli verify
-"$dual" --cli --slot 3 probe
+app="./AppDuet.app/Contents/MacOS/DualMac"
+"$app" --cli help
+"$app" --cli inspect ./AppDuet.app
+"$app" --cli list
+"$app" --cli --slot 2 status
+"$app" --cli logs
 ```
 
-| 其他 `--cli` 子命令 | 作用 |
-| --- | --- |
-| `create` | 首次创建副本，已有同名目标则停止 |
-| `original` | 启动或聚焦原版 |
-| `open`、`open --background` | 打开副本，15 秒后检查进程。后台模式不主动切换焦点 |
-| `stop` | 仅请求当前托管副本正常退出 |
-| `rebuild`、`rollback` | 重建并保留上一版，或交换当前与备份版本 |
-| `trash-backup`、`trash` | 将上一版备份或副本移入废纸篓，命令行直接执行，不再弹窗 |
+The default slot is 2. Commands that create, rebuild, quit or move app bundles to the Trash execute without an additional prompt. See the [Chinese reference](README.zh-CN.md) for the command table.
+
+## License
+
+[MIT](LICENSE) applies to AppDuet source code. This independent project does not distribute third-party clients. Third-party names and icons shown in screenshots belong to their respective owners. AppDuet is not affiliated with those vendors.

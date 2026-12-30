@@ -11,12 +11,14 @@ public struct Slot: Hashable, Identifiable, Comparable {
     }
 
     public static func < (lhs: Slot, rhs: Slot) -> Bool { lhs.id < rhs.id }
-    public var name: String { "微信 \(id)" }
+    public var name: String { L("app.number", id) }
+    // On-disk identity predates localization and never follows display preferences.
+    var diskName: String { "微信 \(id)" }
     public var defaultTint: Tint { Tint.allCases[(id - 2) % Tint.allCases.count] }
     var copyID: String { "com.tencent.xinWeChat.dualmac\(id)" }
     var markerValue: String { self == .second ? "wechat-second-v1" : "wechat-\(id)-v1" }
     var backupName: String { self == .second ? ".上一版.backup" : ".微信-\(id)-上一版.backup" }
-    var fileName: String { name + ".app" }
+    var fileName: String { diskName + ".app" }
 
     init?(filename: String) {
         if filename == Self.second.backupName {
@@ -54,7 +56,7 @@ public struct Slot: Hashable, Identifiable, Comparable {
 
     public static func next(after used: Set<Slot>) throws -> Slot {
         let largest = used.max()?.id ?? 1
-        guard largest < Int.max, let next = Slot(largest + 1) else { throw DualError("无法分配新编号。") }
+        guard largest < Int.max, let next = Slot(largest + 1) else { throw DualError(L("errors.overflow")) }
         return next
     }
 }

@@ -9,7 +9,7 @@ extension DiagnosticLog {
             try append(event)
             return true
         } catch {
-            FileHandle.standardError.write(Data("无法保存本地诊断记录。\n".utf8))
+            FileHandle.standardError.write(Data((L("errors.writeLog") + "\n").utf8))
             return false
         }
     }

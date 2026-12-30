@@ -4,7 +4,7 @@ typealias Plist = [String: Any]
 
 func plist(_ data: Data) throws -> Plist {
     guard let dict = try PropertyListSerialization.propertyList(from: data, format: nil) as? Plist else {
-        throw DualError("无法解析应用信息。", .metadata)
+        throw DualError(L("errors.metadata"), .metadata)
     }
     return dict
 }
@@ -47,7 +47,9 @@ func command(_ path: String, _ arguments: [String]) throws -> Data {
         default: fault = .system
         }
         throw DualError(
-            "\(task.executableURL!.lastPathComponent) 失败 (\(task.terminationStatus)) · \(detail.prefix(640))",
+            L(
+                "errors.tool", task.executableURL!.lastPathComponent, task.terminationStatus,
+                detail.prefix(640)),
             fault, number: Int(task.terminationStatus))
     }
     return output
@@ -61,7 +63,7 @@ public struct Build: Codable, Equatable {
     init(_ info: Plist) throws {
         guard let version = info["CFBundleShortVersionString"] as? String,
             let number = info["CFBundleVersion"] as? String, !number.isEmpty, !version.isEmpty
-        else { throw DualError("应用缺少版本标识。", .metadata) }
+        else { throw DualError(L("errors.version"), .metadata) }
         self.version = version
         self.number = number
     }
@@ -70,7 +72,7 @@ public struct Build: Codable, Equatable {
 struct WeChatBundle {
     let slot: Slot
     var copyID: String { slot.copyID }
-    var name: String { slot.name }
+    var name: String { slot.diskName }
     let originalID = "com.tencent.xinWeChat"
     let marker = "DualMacManagedSlot"
     let codesign = "/usr/bin/codesign"
@@ -88,7 +90,7 @@ struct WeChatBundle {
             p["CFBundleExecutable"] as? String == "WeChat",
             !copy || p[marker] as? String == slot.markerValue
         else {
-            throw DualError("应用身份不匹配，未对该路径执行操作。", .identity)
+            throw DualError(L("errors.identity"), .identity)
         }
         return try Build(p)
     }
@@ -100,13 +102,13 @@ struct WeChatBundle {
         _ = try command(codesign, arguments + [url.path])
         let entitlements = try readEntitlements(url)
         guard entitlements["com.apple.security.app-sandbox"] as? Bool == true else {
-            throw DualError("缺少应用沙盒，已停止。", .sandbox)
+            throw DualError(L("errors.sandbox"), .sandbox)
         }
         if copy {
             guard NSDictionary(dictionary: entitlements).isEqual(to: filtered(entitlements)),
                 try info(url)["CFBundleURLTypes"] == nil,
                 !Storage.exists(url.appendingPathComponent("Contents/PlugIns"))
-            else { throw DualError("副本权限或系统入口不符合预期。", .sandbox) }
+            else { throw DualError(L("errors.entitlements"), .sandbox) }
         }
         return build
     }
@@ -173,8 +175,9 @@ struct WeChatBundle {
             let file = locale.appendingPathComponent("InfoPlist.strings")
             guard Storage.exists(file) else { continue }
             var strings = try plist(Data(contentsOf: file))
-            strings["CFBundleName"] = name
-            strings["CFBundleDisplayName"] = name
+            let localized = locale.lastPathComponent == "en.lproj" ? "WeChat \(slot.id)" : name
+            strings["CFBundleName"] = localized
+            strings["CFBundleDisplayName"] = localized
             try save(strings, to: file)
         }
         // Keep nested binaries and their original signatures intact.

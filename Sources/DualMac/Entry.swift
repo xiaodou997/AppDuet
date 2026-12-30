@@ -29,7 +29,7 @@ struct Entry {
                 DiagnosticLog.local.record(
                     DiagnosticEvent(action, channel: .cli, slot: id, error: error, state: state))
             }
-            FileHandle.standardError.write(Data(("失败 · " + error.localizedDescription + "\n").utf8))
+            FileHandle.standardError.write(Data((L("errors.prefix", error.localizedDescription) + "\n").utf8))
             exit(1)
         }
     }
@@ -39,7 +39,7 @@ struct Entry {
         var slot = Slot.second
         if args.first == "--slot" {
             guard args.count >= 3, let n = Int(args[1]), let selected = Slot(n), String(n) == args[1] else {
-                throw DualError("分身编号必须是从 2 开始的整数。", .arguments)
+                throw DualError(L("errors.invalidSlot"), .arguments)
             }
             slot = selected
             args.removeFirst(2)
@@ -50,6 +50,11 @@ struct Entry {
             encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
             print(String(decoding: try encoder.encode(result), as: UTF8.self))
         }
+        if args.count == 2, args.first == "inspect" {
+            let assessment = try Assessment.inspect(URL(fileURLWithPath: args[1]))
+            try output(["route": assessment.route.rawValue, "advice": L(assessment.reasonKey)])
+            return
+        }
         switch args {
         case ["manager-icon"]:
             let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(
@@ -57,14 +62,14 @@ struct Entry {
             _ = try Badge.make(in: url)
         case ["logs"]:
             let events = try DiagnosticLog.local.read()
-            if events.isEmpty { print("暂无诊断记录") }
+            if events.isEmpty { print(L("log.empty")) }
             for event in events.prefix(20) { print(event.summary) }
         case ["list"]:
             try output(try Slot.available().map { Manager(slot: $0).checkedStatus(.cli) })
         case ["status"]: try output(manager.checkedStatus(.cli))
         case ["verify"]:
             try manager.verify()
-            print("签名与沙盒检查通过")
+            print(L("status.verified"))
         case ["probe"]: try output(manager.prepare(.probe))
         case ["create"]: try output(manager.prepare(.create))
         case ["rebuild"]: try output(manager.prepare(.rebuild))
@@ -81,15 +86,15 @@ struct Entry {
             while Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
             let result = manager.checkedStatus(.cli)
             try output(result)
-            guard result.copyPID != nil else { throw DualError("启动 15 秒后未找到副本进程，暂不支持此组合。", .earlyExit) }
+            guard result.copyPID != nil else { throw DualError(L("errors.after15"), .earlyExit) }
         case ["stop"]: try manager.stopCopy()
         case ["trash"]: try manager.trash()
         case ["trash-backup"]: try manager.trash(backup: true)
         case ["help"], []:
             print(
-                "DualMac --cli [--slot N] list | status | logs | verify | probe | create | original | open [--background] | stop | rebuild | rollback | trash-backup | trash"
+                "DualMac --cli [--slot N] list | status | logs | inspect APP | verify | probe | create | original | open [--background] | stop | rebuild | rollback | trash-backup | trash"
             )
-        default: throw DualError("未知参数，请使用 --cli help。", .arguments)
+        default: throw DualError(L("errors.invalidArgument"), .arguments)
         }
     }
 }

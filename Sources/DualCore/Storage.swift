@@ -56,11 +56,11 @@ public struct Usage: Codable, Equatable {
                     return false
                 })
         else {
-            throw DualError("无法读取应用包。", .filesystem)
+            throw DualError(L("errors.readPackage"), .filesystem)
         }
         for case let url as URL in items {
             var s = stat()
-            guard lstat(url.path, &s) == 0 else { throw posix("读取文件属性") }
+            guard lstat(url.path, &s) == 0 else { throw posix(L("errors.stat")) }
             guard s.st_mode & S_IFMT == S_IFREG, seen.insert(s.st_ino).inserted else { continue }
             result.files += 1
             result.logical += s.st_size
@@ -75,7 +75,7 @@ public struct Usage: Codable, Equatable {
     }
 
     public static func format(_ bytes: Int64?) -> String {
-        guard let bytes else { return "未知" }
+        guard let bytes else { return L("common.unknown") }
         if bytes == 0 { return "0 B" }
         let amount = Double(bytes)
         if amount >= 1_073_741_824 { return String(format: "%.2f GiB", amount / 1_073_741_824) }
@@ -91,27 +91,27 @@ enum Storage {
         var fs = statfs()
         guard stat(source.path, &a) == 0, stat(parent.path, &b) == 0,
             statfs(parent.path, &fs) == 0
-        else { throw posix("检查卷") }
+        else { throw posix(L("errors.checkVolume")) }
         let format = withUnsafeBytes(of: &fs.f_fstypename) {
             String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
         }
         guard a.st_dev == b.st_dev, format == "apfs" else {
-            throw DualError("原版与副本需要在同一个 APFS 卷。未执行普通复制。", .volume)
+            throw DualError(L("errors.sameVolume"), .volume)
         }
         guard Int64(fs.f_bavail) * Int64(fs.f_bsize) >= required else {
-            throw DualError("剩余空间不足，请至少预留 \(Usage.format(required))。", .capacity)
+            throw DualError(L("errors.space", Usage.format(required)), .capacity)
         }
     }
 
     static func clone(_ src: URL, to dst: URL) throws {
         // For recursive copyfile an existing directory is a parent, even with EXCL.
-        guard !exists(dst) else { throw DualError("克隆目标已存在，未执行复制。", .conflict) }
+        guard !exists(dst) else { throw DualError(L("errors.target"), .conflict) }
         let flags = copyfile_flags_t(COPYFILE_CLONE | COPYFILE_RECURSIVE | COPYFILE_ALL | COPYFILE_EXCL)
-        guard copyfile(src.path, dst.path, nil, flags) == 0 else { throw posix("APFS 克隆失败") }
+        guard copyfile(src.path, dst.path, nil, flags) == 0 else { throw posix(L("errors.clone")) }
     }
 
     static func swap(_ a: URL, _ b: URL) throws {
-        guard renamex_np(a.path, b.path, UInt32(RENAME_SWAP)) == 0 else { throw posix("交换副本失败") }
+        guard renamex_np(a.path, b.path, UInt32(RENAME_SWAP)) == 0 else { throw posix(L("errors.swap")) }
     }
 
     static func exists(_ url: URL) -> Bool {
@@ -123,17 +123,17 @@ enum Storage {
         var s = stat()
         guard lstat(path.path, &s) == 0, s.st_mode & S_IFMT == S_IFDIR,
             path.resolvingSymlinksInPath().standardizedFileURL.path == path.standardizedFileURL.path
-        else { throw DualError("拒绝使用链接或异常目录 · \(path.lastPathComponent)", .unsafePath) }
+        else { throw DualError(L("errors.path", path.lastPathComponent), .unsafePath) }
     }
 
     // The lock is on the directory, so crashes don't leave a stale lock file.
     static func locked<T>(_ dir: URL, wait: Bool = false, operation: () throws -> T) throws -> T {
         try realDirectory(dir)
         let fd = open(dir.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
-        guard fd >= 0 else { throw posix("打开双开目录") }
+        guard fd >= 0 else { throw posix(L("errors.folder")) }
         defer { close(fd) }
         guard flock(fd, wait ? LOCK_EX : LOCK_EX | LOCK_NB) == 0 else {
-            throw DualError("另一项双开操作正在进行。", .lock)
+            throw DualError(L("errors.busy"), .lock)
         }
         return try operation()
     }

@@ -1,0 +1,273 @@
+/* about */
+"about.dev" = "开发版";
+
+/* action */
+"action.command" = "命令行";
+"action.create" = "创建副本";
+"action.discard" = "移除备份";
+"action.launch" = "打开应用";
+"action.loginItem" = "登录项设置";
+"action.mark" = "手动记录";
+"action.mismatch" = "原版与副本版本不同";
+"action.observe" = "观察到副本退出";
+"action.probe" = "试建副本";
+"action.rebuild" = "重建副本";
+"action.remove" = "移除副本";
+"action.rollback" = "回退副本";
+"action.scan" = "检查应用";
+"action.stop" = "请求退出";
+"action.verify" = "校验签名与权限";
+
+/* app */
+"app.number" = "微信 {0}";
+"app.wechat" = "微信";
+
+/* check */
+"check.both" = "两个号保持登录，互相不会被顶下线";
+"check.counter" = "手动记录 · {0}/{1}";
+"check.note" = "{0} 是本地重签的测试副本。请用另一个测试号扫码，让联系人分别给两个号发消息，先观察后台提醒，再点击通知。";
+"check.quit" = "单独退出副本，原版仍能收到消息";
+"check.receive" = "在后台交替收信，无需来回切换账号";
+"check.reply" = "点击通知后，打开对应的账号和对话";
+"check.reset" = "重置";
+"check.title" = "{0} · 收信验证";
+"check.wake" = "重开或休眠唤醒后，两个号都能收信";
+
+/* common */
+"common.backupPrefix" = "备份 · ";
+"common.cancel" = "取消";
+"common.continue" = "继续";
+"common.copyPrefix" = "副本 · ";
+"common.finish" = "完成";
+"common.original" = "原版";
+"common.originalPrefix" = "原版 · ";
+"common.unknown" = "未知";
+
+/* editor */
+"editor.field" = "备注（可选）";
+"editor.alias" = "备注，例如工作或个人";
+"editor.color" = "图标颜色";
+"editor.confirm" = "创建分身";
+"editor.created" = "{0} 已创建，文件独占 ";
+"editor.creating" = "正在创建{0}…";
+"editor.edit" = "编辑{0}";
+"editor.hint" = "备注会同步到菜单栏。管理窗口立即显示新颜色，Dock 图标在下次重建后更新。运行中的微信不受影响。";
+"editor.new" = "创建{0}";
+"editor.reuse" = "此编号曾经使用过，重新创建可能恢复之前的登录状态。";
+"editor.save" = "保存";
+"editor.saved" = "已保存{0}的显示设置。";
+"editor.subtitle" = "分身编号固定，账号在微信中登录";
+"editor.warning" = "仅克隆应用包，保留沙盒。副本使用本地签名，未保留原版 Hardened Runtime，登录、通知和更新可能受影响。备注仅在双开中显示。";
+
+/* errors */
+"errors.after15" = "启动 15 秒后未找到副本进程，暂不支持此组合。";
+"errors.backup" = "已保留上一版。再次重建前请先将备份移到废纸篓。";
+"errors.busy" = "另一项双开操作正在进行。";
+"errors.cannotQuit" = "{0} 未接受退出请求，请在应用内正常退出。";
+"errors.changed" = "克隆期间应用版本变化，请重试。";
+"errors.changedAgain" = "创建期间原版微信已变化，候选副本未安装。";
+"errors.checkVolume" = "检查卷";
+"errors.clone" = "APFS 克隆失败";
+"errors.earlyExit" = "启动检查未找到进程";
+"errors.entitlements" = "副本权限或系统入口不符合预期。";
+"errors.exists" = "目标已存在。创建不会覆盖现有副本。";
+"errors.folder" = "打开双开目录";
+"errors.icon" = "无法生成图标。";
+"errors.identity" = "应用身份不匹配，未对该路径执行操作。";
+"errors.install" = "安装副本";
+"errors.invalidArgument" = "未知参数，请使用 --cli help。";
+"errors.invalidSlot" = "分身编号必须是从 2 开始的整数。";
+"errors.logs" = "日志文件异常，未读取或覆盖。";
+"errors.lost" = "{0} 启动 15 秒后未检测到进程，请确认是否已退出。";
+"errors.metadata" = "无法解析应用信息。";
+"errors.overflow" = "无法分配新编号。";
+"errors.path" = "拒绝使用链接或异常目录 · {0}";
+"errors.prefix" = "失败 · {0}";
+"errors.quit" = "请先退出{0}，原版可继续运行。";
+"errors.readLogs" = "读取诊断日志";
+"errors.readPackage" = "无法读取应用包。";
+"errors.removeBackup" = "请先处理上一版备份，移除副本不会自动删除备份。";
+"errors.sameVolume" = "原版与副本需要在同一个 APFS 卷。未执行普通复制。";
+"errors.sandbox" = "缺少应用沙盒，已停止。";
+"errors.space" = "剩余空间不足，请至少预留 {0}。";
+"errors.stat" = "读取文件属性";
+"errors.stopped" = "{0} 没有运行。";
+"errors.support" = "验证版只对微信 4.2.x 开放测试，当前为 {0}。";
+"errors.swap" = "交换副本失败";
+"errors.target" = "克隆目标已存在，未执行复制。";
+"errors.tool" = "{0} 失败 ({1}) · {2}";
+"errors.version" = "应用缺少版本标识。";
+"errors.writeLog" = "无法保存本地诊断记录。";
+
+/* fault */
+"fault.app" = "应用操作失败";
+"fault.arguments" = "命令参数无效";
+"fault.backup" = "需先处理上一版备份";
+"fault.capacity" = "磁盘空间不足";
+"fault.cocoa" = "系统文件或应用错误";
+"fault.conflict" = "目标已存在";
+"fault.earlyExit" = "启动 15 秒后未检测到进程";
+"fault.filesystem" = "文件系统操作失败";
+"fault.icon" = "生成图标失败";
+"fault.identity" = "应用标识不匹配";
+"fault.launch" = "启动请求失败";
+"fault.lock" = "操作进行中";
+"fault.metadata" = "应用信息无效";
+"fault.other" = "其他错误";
+"fault.permissions" = "签名权限读取失败";
+"fault.running" = "副本仍在运行";
+"fault.sandbox" = "缺少沙盒或权限异常";
+"fault.service" = "系统服务错误";
+"fault.sign" = "本地签名失败";
+"fault.stopped" = "副本未运行";
+"fault.system" = "系统调用失败";
+"fault.unsafePath" = "路径异常";
+"fault.unsupported" = "不支持的版本";
+"fault.updated" = "创建时原版版本变化";
+"fault.verify" = "签名校验失败";
+"fault.volume" = "需要同一 APFS 卷";
+
+/* home */
+"home.install" = "请将原版微信安装到 /Applications/WeChat.app，或先到「应用兼容性」查看建议。";
+"home.add" = "添加分身";
+"home.copies" = "我的分身";
+"home.count" = "{0} / {1} 运行中";
+"home.disk" = "独占 {0}";
+"home.finder" = "在访达中显示";
+"home.first" = "添加一个分身，就能在独立窗口登录另一个账号。";
+"home.guide" = "应用兼容性";
+"home.idle" = "未运行";
+"home.launch" = "启动";
+"home.launchName" = "启动{0}";
+"home.mismatch" = "版本不同，请重新验证";
+"home.missing" = "未找到原版应用";
+"home.noMatches" = "没有匹配的分身";
+"home.running" = "运行中";
+"home.search" = "搜索分身编号、备注或颜色";
+"home.show" = "显示";
+"home.showName" = "显示{0}";
+"home.tip" = "运行状态仅表示进程存在，登录状态请在客户端内确认。";
+
+/* inspect */
+"inspect.button" = "检查";
+"inspect.eligible" = "版本符合试用条件。创建前会校验原版的签名与沙盒。";
+"inspect.go" = "返回分身";
+"inspect.invalid" = "无法读取此应用的信息";
+"inspect.native" = "在客户端设置中添加账号，右键另一个账号可尝试在独立窗口打开。";
+"inspect.note" = "选择一个 .app 查看建议。当前仅能为微信创建副本。";
+"inspect.path" = "请选取 /Applications/WeChat.app 中的原版微信。";
+"inspect.privacy" = "仅读取所选应用的基本信息，不会启动或修改它。";
+"inspect.profiles" = "请先使用浏览器自带的配置管理。AppDuet 暂未接入该应用。";
+"inspect.select" = "选择应用";
+"inspect.title" = "这款应用怎么多开？";
+"inspect.unknown" = "没有经过验证的方案。请先检查客户端是否支持多个账号。";
+"inspect.version" = "仅支持微信 4.2.x，当前版本未适配。";
+
+/* lang */
+"lang.system" = "跟随系统";
+"lang.title" = "语言";
+
+/* log */
+"log.app" = "管理器";
+"log.both" = "原版与副本 {0}";
+"log.clear" = "清空…";
+"log.clearInfo" = "仅清空双开的本地日志，不会影响微信和分身设置。";
+"log.clearTitle" = "清空全部诊断记录？";
+"log.cleared" = "记录已清空。";
+"log.cli" = "命令行";
+"log.code" = "错误码 {0}";
+"log.copied" = "已复制 {0} 条记录。";
+"log.copy" = "副本 {0}";
+"log.copyButton" = "复制摘要";
+"log.copyFailed" = "复制失败。";
+"log.empty" = "暂无诊断记录";
+"log.emptyErrors" = "没有错误记录";
+"log.erase" = "清空";
+"log.failed" = "日志读写失败，请检查磁盘空间和日志文件权限。";
+"log.hint" = "仅复制当前列表，最多 20 条。不会自动发送。";
+"log.hours" = "{0} 小时 {1} 分钟";
+"log.mark" = "记录现场";
+"log.marked" = "已记录当前状态。";
+"log.minutes" = "{0} 分 {1} 秒";
+"log.notRunning" = "未检测到进程";
+"log.only" = "只看错误";
+"log.original" = "原版 {0}";
+"log.policy" = "本机最多保留 30 天、200 条记录。点击「记录现场」可保存当前版本与进程状态。正常退出也可能出现在观察记录中。";
+"log.refresh" = "刷新记录";
+"log.reveal" = "查看文件夹";
+"log.running" = "进程在运行";
+"log.seconds" = "{0} 秒";
+"log.slot" = "微信 {0}";
+"log.title" = "诊断日志";
+"log.unavailable" = "暂时无法读取";
+"log.uptime" = "运行 {0}";
+"log.wake" = "唤醒后 {0}";
+
+/* menu */
+"menu.check" = "收信验证…";
+"menu.discard" = "移除上一版备份…";
+"menu.edit" = "备注与颜色…";
+"menu.manage" = "管理分身…";
+"menu.manageSlot" = "管理{0}";
+"menu.original" = "微信 · 原版";
+"menu.quit" = "退出{0}";
+"menu.rebuild" = "从原版重建…";
+"menu.remove" = "移除分身…";
+"menu.rollback" = "换回上一版…";
+"menu.verify" = "检查签名与沙盒";
+
+/* note */
+"note.rebuild" = "从原版重新制作该副本并保留上一版应用包。不会备份聊天数据。";
+"note.remove" = "仅将指定应用包移入废纸篓。账号数据和原版微信都会保留。";
+"note.rollback" = "交换当前副本和上一版。回退应用包无法撤销客户端对数据格式的更改。";
+"note.stop" = "只请求该副本正常退出，其他微信继续运行。";
+
+/* op */
+"op.discard" = "移除备份";
+"op.rebuild" = "重建";
+"op.remove" = "移除";
+"op.rollback" = "回退";
+"op.stop" = "退出";
+"op.trash" = "移入废纸篓";
+"op.working" = "正在{0} · {1}…";
+
+/* route */
+"route.active" = "实验支持";
+"route.advice" = "使用建议";
+"route.builtIn" = "应用内多账号";
+"route.builtIn.detail" = "如果应用能同时收信，优先用它自带的账号或窗口功能。";
+"route.copy" = "独立应用副本";
+"route.copy.detail" = "微信 4.2.x 可试用 APFS 副本。使用本地签名，兼容性取决于具体版本。";
+"route.future" = "规划中";
+"route.profile" = "独立配置目录";
+"route.profile.detail" = "支持多个配置的应用可在原版内分开登录。请先使用它的配置管理功能。";
+"route.unknown" = "尚未验证";
+"route.web" = "独立网页会话";
+"route.web.detail" = "计划为有网页版的服务提供独立登录窗口，暂未开放。";
+
+/* settings */
+"settings.approve" = "前往系统设置批准…";
+"settings.login" = "登录时打开 AppDuet";
+"settings.quit" = "退出双开";
+"settings.refresh" = "刷新列表";
+"settings.reuse" = "重新使用旧编号";
+"settings.title" = "设置";
+
+/* status */
+"status.both" = "{0}与原版签名、沙盒检查通过。";
+"status.checking" = "正在检查…";
+"status.launch" = "正在打开…";
+"status.quit" = "正在退出…";
+"status.quitSent" = "已请求{0}正常退出。";
+"status.rebuilt" = "{0}已重建，上一版已保留。";
+"status.removed" = "已移入废纸篓，账号数据已保留。";
+"status.restored" = "{0}已换回上一版。";
+"status.verified" = "签名与沙盒检查通过";
+
+/* tint */
+"tint.blue" = "蓝色";
+"tint.jade" = "青色";
+"tint.orange" = "橙色";
+"tint.rose" = "粉色";
+"tint.slate" = "石墨";
+"tint.violet" = "紫色";

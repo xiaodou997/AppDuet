@@ -1,28 +1,42 @@
-# 双开后续规划
+# AppDuet 路线图 · Product roadmap
 
-0.2.1 已交付微信多分身和本地诊断。以下是产品建议，尚未接入其他应用。
+[English](#english) · [简体中文使用说明](../README.zh-CN.md)
 
-## 下一版优先做什么
+目标是让需要多个身份的人在同一个 Mac 桌面上稳定收信、清楚地选择回复身份。按真实需求、原生能力缺口、可验证性和长期维护成本安排工作。某台 Mac 安装了什么软件不影响优先级。
 
-**建议 0.3 优先支持 Chrome 独立配置，再把「工作微信 + 工作浏览器」做成一个菜单栏入口。** 这同时解决两个常见操作：打开指定微信并进入工作网页、把不同账号的网页登录状态分开。沿用现有微信分身，不迁移聊天数据。
+## 路线选择
 
-1. **保留微信兼容性。** 将现有微信创建、校验签名、启动、回退的逻辑放到微信专用模块。对外使用稳定的入口标识、名称、运行状态和支持的操作。现有编号、路径、备份、设置和日志保持兼容。
-2. **新增 Chrome 入口。** 按[Chromium 的 macOS 用户数据目录说明](https://chromium.googlesource.com/chromium/src/%2B/HEAD/docs/user_data_dir.md)，为工作与个人浏览分别指定独立目录。启动原版程序，不复制浏览器或迁移默认浏览器数据。验证登录、退出、重启和重复点击时的行为。
-3. **按组启动。** 例如「上班」启动微信 2 和工作浏览器。已运行的应用优先聚焦，某个入口失败只提示对应错误，不影响其他入口。首次只做一键启动，避免批量退出造成未保存的工作丢失。不尝试读取剪贴板或接管所有网页链接。
-4. **验收。** 使用两个测试账号登录同一网站，确认两个窗口互不覆盖登录状态，重启后仍可使用自己的配置。若不能可靠定位指定窗口，应明确提示并保留手动选择，不自动退出进程。移除入口时默认保留配置和网页资料。
-
-## 应用优先级
-
-| 应用 | 建议 | 决定是否继续的依据 |
+| 用户遇到的问题 | 优先做法 | 进入下一阶段前要验证的内容 |
 | --- | --- | --- |
-| 微信 | 维护现有方案 | 双号已实测收信。根据用户的日常反馈处理升级、唤醒与长期运行问题 |
-| Chrome | 首个新适配 | 独立配置可与多个网页服务共用。先验证指定实例启动和聚焦 |
-| QQ | 下一款优先调研的通讯软件 | 本机安装的 7.0.6 启用了沙盒。先测原版能否双号同时收信、并排显示、准确打开通知，再判断分身是否有必要 |
-| Telegram、飞书 | 优先提供原生入口和使用指引 | [Telegram 的账号窗口](https://github.com/TelegramMessenger/telegram-macos/blob/46a3378ec05122a2adddd6ba32e0419f6c770a26/packages/SettingsUI/Sources/SettingsUI/SettingsRootActions.swift#L366-L375)和[飞书的多账号切换](https://www.feishu.cn/hc/zh-CN/articles/360043506013-%E5%88%87%E6%8D%A2%E8%B4%A6%E5%8F%B7)已有官方支持。需要区分打开客户端和直达某个账号 |
-| Firefox | 浏览器方案验证后再评估 | [Firefox 已有配置文件管理](https://support.mozilla.org/zh-CN/kb/profile-management)，优先复用，按实际需求决定是否做快捷入口 |
+| 能登录多个账号，找不到独立窗口 | 引导使用客户端原生窗口或通知选项 | 区分只能切换账号、可后台收信、可并排操作 |
+| 客户端明确支持自定义配置目录 | 启动原签名应用，为每个入口使用独立配置目录 | 登录、缓存和锁互不覆盖；可准确聚焦或退出目标实例 |
+| 有可用的官方网页版 | 评估按入口划分网站数据存储 | 会话恢复、单点登录、通知、上传和下载边界 |
+| 原生单实例客户端没有可用的独立配置 | 只为已验证的版本提供受控 APFS 副本 | 签名、账号独立、两边收信、通知归属、更新回退及安全移除 |
+| 前提不足，或需要降低系统安全设置 | 说明未验证或不支持，保留官方入口 | 等待可复现的案例和安全的实现方式 |
 
-## 暂缓事项
+### 0.3 · 已实现
 
-- 暂不提供任意应用一键重签。能生成副本、能打开窗口、能独立收信是三个不同的验证结果。每款客户端都需要独立评估。
-- 暂不自动替换升级后的副本，也不自动重启已退出的微信。保留手动重建、回退及诊断能力。
-- 暂不安排常驻稳定性测试、强制休眠、账号登录或后台上报。使用中出现问题时，先看[本地诊断记录](../README.md#反馈问题)。
+- 「我的分身」优先显示备注，固定编号始终决定存储路径。常用启动、聚焦、诊断直接可达，维护操作留在对应行。
+- 「应用兼容性」由用户选择应用，仅读取基本元数据。规则以明确的应用标识和版本为依据。检查结果是使用建议，创建时仍要校验签名、沙盒和磁盘条件。
+- 中文、英文和跟随系统。界面、错误和诊断展示使用相同的本地化资源。旧配置、日志、备份和副本标识保持兼容。
+- 创建能力仍限微信 4.2.x。内置多账号和浏览器配置仅提供指导。网页会话尚未实现。
+
+### 0.4 · 建议先做一个独立配置适配
+
+收集使用场景，选一款有公开配置接口且存在真实痛点的应用。把「检查能力、创建入口、启动或聚焦、退出、更新、移除」拆为可选操作。每个适配模块只声明经测试的操作。现有微信专用代码继续独立维护。
+
+用工作和个人两个测试账号验收。重复点击不能意外创建第三个实例。退出 A 时 B 继续收信。无法确定目标进程时不给出单独退出操作。删除启动入口默认保留配置。不能仅凭使用 Electron 或 Chromium 就认定支持独立配置。
+
+### 之后 · 依据反馈决定
+
+如果主要问题是多个网页账号互相登出，就试做隔离网页会话。如果用户反复启动固定组合，再做按组启动。若原生功能已满足需求，补充兼容性说明即可。保留失败案例、具体版本与复现步骤，不把试验成功直接升级为全版本支持。
+
+## English
+
+Prioritize recurring needs, gaps in native functionality, reproducible tests and maintenance cost. The local app inventory is not a product backlog.
+
+1. Prefer native multi-account controls when they already deliver messages and open the right window.
+2. Pilot one documented profile mechanism before considering more signed app copies. Verify independent login, delivery, focus, quit, recovery and removal.
+3. Evaluate isolated website sessions or grouped launch only when concrete workflows justify them. Unknown apps remain unverified. Never infer profile support solely from the UI framework.
+
+The [compatibility template](../.github/ISSUE_TEMPLATE/compatibility.md) captures use cases and evidence. [Validation notes](verification.md) separate build checks from real account tests.
