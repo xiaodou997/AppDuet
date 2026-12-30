@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import publish
 import release
@@ -17,7 +17,7 @@ class ReleaseTests(unittest.TestCase):
         self.folder = Path(self.tmp.name)
 
     def draft(self):
-        return dict(tag_name=publish.TAG, draft=True, prerelease=False,
+        return dict(id=123, tag_name=publish.TAG, draft=True, prerelease=False,
                     assets=[dict(name=f, id=i, size=32, state="uploaded", digest="sha256:" + "a" * 64)
                             for i, f in enumerate(sorted(publish.EXPECTED))])
 
@@ -58,7 +58,8 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(verify, "run"), self.assertRaises(SystemExit):
             verify.verify_signature(self.folder / "sample.dmg", "unsafe team")
 
-    def test_resume_without_resubmission_and_stop_on_rejection(self):
+    @patch("builtins.print")
+    def test_resume_without_resubmission_and_stop_on_rejection(self, _print):
         state = self.folder / "state.json"
         with patch.object(release, "STATE", state), patch.object(release, "notary") as apple:
             apple.side_effect = [{"id": "test-id"}, {"status": "Invalid"}, {"status": "Invalid"}]
@@ -83,6 +84,76 @@ class ReleaseTests(unittest.TestCase):
                 patch.object(release, "run") as write, self.assertRaises(SystemExit):
             release.pin_team("owner/repo", "EXAMPLE123")
         write.assert_not_called()
+
+    def test_published_or_ambiguous_version_stops_before_tagging(self):
+        draft = self.draft()
+        for pages in ([[dict(draft, draft=False)]], [[dict(draft, prerelease=True)]], [[draft], [draft]]):
+            with self.subTest(pages=pages), patch.object(release, "output", return_value=json.dumps(pages)), \
+                    self.assertRaises(SystemExit):
+                release.find_draft("owner/repo")
+
+    def test_resume_uploads_only_missing_files_then_verifies_locally(self):
+        draft = self.draft()
+        folder = self.folder / publish.TAG
+        folder.mkdir()
+        files = [folder / name for name in sorted(publish.EXPECTED)]
+        for file in files:
+            file.write_bytes(b"example")
+        draft["assets"] = [dict(draft["assets"][0], digest="sha256:" + verify.sha256(files[0]))]
+        with patch.object(release, "DIST", self.folder), patch.object(release, "find_draft", return_value=draft), \
+                patch.object(release, "git", return_value="commit"), patch.object(release, "pin_team"), \
+                patch.object(release, "run") as run, patch.object(release, "publish_draft") as finish:
+            release.publish("owner/repo", "commit", {"team": "EXAMPLE123"}, files, folder / "notes.md")
+            self.assertEqual([c for c in run.call_args_list if c.args[0] == "gh"], [
+                call("gh", "release", "upload", publish.TAG, "-R", "owner/repo", file) for file in files[1:]
+            ])
+            finish.assert_called_once_with("owner/repo", 123, "commit", verify.sha256(folder / publish.MANIFEST),
+                                           "EXAMPLE123")
+
+    @patch("builtins.print")
+    def test_local_publisher_rechecks_before_making_draft_public(self, _print):
+        draft = self.draft()
+        for change in ("none", "failed verification", "changed asset", "moved main", "dirty checkout"):
+            with self.subTest(change=change):
+                events = []
+
+                def read(*args):
+                    checked = "verified" in events
+                    if args[:2] == ("git", "status"):
+                        return b"M VERSION" if checked and change == "dirty checkout" else b""
+                    if args[:2] == ("git", "rev-parse"):
+                        return b"commit"
+                    if args[2] == "--method":
+                        self.assertEqual(args[3:], ("PATCH", "repos/owner/repo/releases/123",
+                                                    "-F", "draft=false", "-f", "make_latest=true"))
+                        events.append("published")
+                        return json.dumps(dict(draft, draft=False, html_url="https://example.org"))
+                    if "/commits/" in args[2]:
+                        if checked and change == "moved main" and args[2].endswith("/main"):
+                            return b"moved"
+                        return b"commit"
+                    events.append("inventory")
+                    meta = self.draft()
+                    if checked and change == "changed asset":
+                        meta["assets"][0]["id"] = 42
+                    return json.dumps(meta)
+
+                def verify_download(repo, inventory, digest, team):
+                    self.assertEqual(inventory, publish.check_draft(draft))
+                    if change == "failed verification":
+                        raise SystemExit("bad signature")
+                    events.append("verified")
+
+                with patch.object(publish, "output", side_effect=read), \
+                        patch.object(publish, "download_and_verify", side_effect=verify_download):
+                    args = ("owner/repo", 123, "commit", "a" * 64, "EXAMPLE123")
+                    if change == "none":
+                        publish.publish_draft(*args)
+                        self.assertEqual(events, ["inventory", "verified", "inventory", "published"])
+                    else:
+                        with self.assertRaises(SystemExit):
+                            publish.publish_draft(*args)
+                        self.assertNotIn("published", events)
 
     def test_existing_notes(self):
         notes = release.release_notes()

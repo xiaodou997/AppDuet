@@ -1,6 +1,5 @@
-"""GitHub runner: verify a signed, stapled draft before changing its visibility."""
+"""Download and verify the GitHub draft on the signing Mac before publishing."""
 import json
-import os
 from pathlib import Path
 import re
 import tempfile
@@ -51,42 +50,40 @@ def check_draft(meta):
     return {a["name"]: (a["id"], a["digest"]) for a in items}
 
 
-def main():
-    repo = os.environ["GITHUB_REPOSITORY"]
-    draft_id = os.environ["DRAFT_ID"]
-    team = os.environ["TRUSTED_TEAM"]
-    expected = os.environ["MANIFEST_DIGEST"]
-    require(re.fullmatch(r"[1-9][0-9]*", draft_id) and re.fullmatch("[0-9a-f]{64}", expected),
-            "Invalid draft ID or manifest digest")
-    require(re.fullmatch("[A-Z0-9]{10}", team), "The repository must pin APPDUET_TEAM_ID")
-    require(os.environ["GITHUB_REF"] == "refs/tags/" + TAG, "This job requires a matching vX.Y.Z tag")
-    head = output("git", "rev-parse", "HEAD").decode().strip()
-    require(head == os.environ["GITHUB_SHA"], "Unexpected checkout")
-    releases = f"repos/{repo}/releases"
-    endpoint = f"{releases}/{draft_id}"
-
-    def current_assets():
-        for ref in ("main", TAG):
-            remote = output("gh", "api", f"repos/{repo}/commits/{ref}", "--jq", ".sha").decode().strip()
-            require(remote == head, "Tag and main must still match the checked-out commit")
-        return check_draft(json.loads(output("gh", "api", endpoint)))
-
-    inventory = current_assets()
+def download_and_verify(repo, inventory, expected_manifest, team):
+    print("Downloading and verifying GitHub assets on this Mac…", flush=True)
     with tempfile.TemporaryDirectory() as d:
         folder = Path(d)
         for name, (asset_id, digest) in inventory.items():
             path = folder / name
             with path.open("xb") as handle:
                 run("gh", "api", "-H", "Accept: application/octet-stream",
-                    f"{releases}/assets/{asset_id}", stdout=handle)
+                    f"repos/{repo}/releases/assets/{asset_id}", stdout=handle)
             require("sha256:" + sha256(path) == digest, "GitHub asset mismatch")
-        verify_assets(folder, expected, team)
+        verify_assets(folder, expected_manifest, team)
+
+
+def publish_draft(repo, draft_id, commit, expected_manifest, team):
+    require(isinstance(draft_id, int) and draft_id > 0 and re.fullmatch("[0-9a-f]{64}", expected_manifest),
+            "Invalid draft ID or manifest digest")
+    require(re.fullmatch("[A-Z0-9]{10}", team), "The repository must pin APPDUET_TEAM_ID")
+    endpoint = f"repos/{repo}/releases/{draft_id}"
+
+    def current_assets():
+        require(not output("git", "status", "--porcelain"), "Working tree changed during publication")
+        for ref in ("HEAD", f"refs/tags/{TAG}^{{}}"):
+            require(output("git", "rev-parse", ref).decode().strip() == commit,
+                    "Local HEAD and tag must still match the release commit")
+        for ref in ("main", TAG):
+            remote = output("gh", "api", f"repos/{repo}/commits/{ref}", "--jq", ".sha").decode().strip()
+            require(remote == commit, "Tag and main must still match the release commit")
+        return check_draft(json.loads(output("gh", "api", endpoint)))
+
+    inventory = current_assets()
+    download_and_verify(repo, inventory, expected_manifest, team)
     require(current_assets() == inventory, "Draft assets changed during validation")
     result = json.loads(output("gh", "api", "--method", "PATCH", endpoint, "-F", "draft=false",
                                "-f", "make_latest=true"))
-    require(not result["draft"] and result["tag_name"] == TAG, "Release did not publish")
+    require(result["id"] == draft_id and not result["draft"] and result["tag_name"] == TAG,
+            "Release did not publish")
     print("Published:", result["html_url"])
-
-
-if __name__ == "__main__":
-    main()

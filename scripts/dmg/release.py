@@ -1,14 +1,16 @@
 """Release a clean version from the maintainer's Mac. No signing key enters CI."""
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 
+from publish import MANIFEST, TAG, publish_draft
 from verify import ROOT, VERSION, STEM, output, require, run, team_id, verify_image, sha256
 
-TAG = "v" + VERSION
 DIST = ROOT / "dist"
 SIGNED = DIST / f"{STEM}-universal-signed.dmg"
 STATE = ROOT / ".build" / f"{STEM}-submission.json"
@@ -78,7 +80,7 @@ def notarize(data):
 def assets(dmg, commit):
     source = dmg.parent / f"{STEM}-source.zip"
     run("git", "archive", "--format=zip", "--prefix=" + STEM + "/", "-o", source, commit)
-    checksums = dmg.parent / "SHA256SUMS"
+    checksums = dmg.parent / MANIFEST
     checksums.write_text("".join(f"{sha256(f)}  {f.name}\n" for f in (dmg, source)))
     return [dmg, source, checksums]
 
@@ -112,14 +114,33 @@ def pin_team(repo, team):
     require(trusted == team, "The repository trusts another Developer ID team")
 
 
-def publish(commit, data, files, notes):
+def github_repo():
+    require(shutil.which("gh"), "Install GitHub CLI (gh), then run gh auth login.")
     repo = output("gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").decode().strip()
     origin = git("remote", "get-url", "origin").removesuffix(".git")
     require(origin in ("https://github.com/" + repo, "git@github.com:" + repo, "ssh://git@github.com/" + repo),
             "gh and origin must point to the same GitHub project")
     require(git("remote", "get-url", "--push", "origin") == git("remote", "get-url", "origin"),
             "Refusing a different push URL")
+    return repo
+
+
+def find_draft(repo):
+    pages = json.loads(output("gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
+    matches = [r for page in pages for r in page if r["tag_name"] == TAG]
+    require(len(matches) <= 1, "More than one GitHub release matches " + TAG)
+    if not matches:
+        return None
+    draft = matches[0]
+    require(draft["draft"], f"{TAG} is already published. Update VERSION and CHANGELOG.md for a new release.")
+    require(not draft["prerelease"], "Refusing to publish a prerelease draft")
+    return draft
+
+
+def publish(repo, commit, data, files, notes):
     require(remote_commit() == commit, "Publish only the current origin/main commit")
+    draft = find_draft(repo)
+    expected_manifest = sha256(DIST / TAG / MANIFEST)
     pin_team(repo, data["team"])
     tag_ref = "refs/tags/" + TAG
     if not git("tag", "--list", TAG):
@@ -128,16 +149,11 @@ def publish(commit, data, files, notes):
     run("git", "push", "origin", f"{tag_ref}:{tag_ref}")
     require(git("ls-remote", "origin", tag_ref).split()[0] == git("rev-parse", tag_ref), "Remote tag mismatch")
 
-    def find_release():
-        pages = json.loads(output("gh", "api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
-        return next((r for page in pages for r in page if r["tag_name"] == TAG), None)
-
-    draft = find_release()
     if not draft:
         run("gh", "release", "create", TAG, "-R", repo, "--verify-tag", "--draft", "--title",
             f"AppDuet {VERSION}", "--notes-file", notes)
-        draft = find_release()
-    require(draft and draft["draft"], "A published release already exists. It will not be overwritten.")
+        draft = find_draft(repo)
+    require(draft, "Cannot find the GitHub draft for " + TAG)
     existing = {a["name"]: a.get("digest") for a in draft["assets"]}
     require(set(existing) <= {f.name for f in files}, "Unexpected assets in the draft")
     for f in files:
@@ -145,27 +161,23 @@ def publish(commit, data, files, notes):
             require(existing[f.name] == "sha256:" + sha256(f), "Draft has a different " + f.name)
         else:
             run("gh", "release", "upload", TAG, "-R", repo, f)
-    # Dispatch only after every file has arrived. Pushing a bare tag cannot publish a draft.
-    run("gh", "workflow", "run", "release.yml", "--ref", TAG, "-R", repo,
-        "-f", f"draft_id={draft['id']}", "-f", "checksums_sha256=" + sha256(files[-1]))
-    print("GitHub Actions will validate the draft before publishing. Follow the run above.")
+    publish_draft(repo, draft["id"], commit, expected_manifest, data["team"])
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["prepare", "notarize", "publish"])
-    args = parser.parse_args()
-    os.chdir(ROOT)
+def release(mode):
     require(not git("status", "--porcelain"), "Commit changes before releasing")
     commit = git("rev-parse", "HEAD")
     require(git("show", "HEAD:VERSION").strip() == VERSION, "Unexpected VERSION")
-    if args.mode == "publish":
+    if mode == "publish":
         require(git("branch", "--show-current") == "main", "Release from main")
+        repo = github_repo()
+        find_draft(repo)  # Refuse a published version before building or contacting Apple.
         require(remote_commit() == commit, "Push main before publishing")
     notes = release_notes()
     run("swift", "test")
+    run(sys.executable, "-m", "unittest", "discover", "-s", "scripts/dmg", "-p", "test_*.py")
     data = prepare(commit)
-    if args.mode == "prepare":
+    if mode == "prepare":
         print("Signed locally. No notarization or upload:", SIGNED)
         return
     dmg = notarize(data)
@@ -174,10 +186,25 @@ def main():
     notes_file.write_text(notes)
     require(git("rev-parse", "HEAD") == commit and not git("status", "--porcelain"),
             "Working tree changed during packaging")
-    if args.mode == "publish":
-        publish(commit, data, files, notes_file)
+    if mode == "publish":
+        publish(repo, commit, data, files, notes_file)
     else:
         print("Notarized local artifacts:", dmg.parent)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["prepare", "notarize", "publish"])
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    STATE.parent.mkdir(exist_ok=True)
+    # A second double-click must not submit the same build twice or race the draft.
+    with (STATE.parent / "release.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("Another AppDuet release is running in this checkout.") from None
+        release(args.mode)
 
 
 if __name__ == "__main__":
